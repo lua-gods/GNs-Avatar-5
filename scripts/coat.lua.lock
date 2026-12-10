@@ -1,0 +1,69 @@
+local Spring = require("lib.GNSpring")
+
+local COAT = models.player.Base.Torso.Waist.Chest.Coat
+local COAT_WING = COAT.CoatBottom
+local COAT_LEFT = COAT.CoatLeft
+local COAT_RIGHT = COAT.CoatRight
+local PART_LOCAL = models.player.Base.Torso.Waist.Chest
+
+local SpringCoat = Spring.newVec3(0.5,0.1,0.1)
+
+SpringCoat:setGuardrailRadius(3)
+
+local CHECK_POS = vec(0,-16,0)
+
+---@param dir Vector3
+---@return Vector3
+local function dirToAngle(dir)
+    local yaw = math.atan2(dir.x, dir.z)
+    local pitch = math.atan2(dir.y, dir.xz:length())
+    return vec(-math.deg(pitch), math.deg(yaw), 0)
+end
+
+---@param pos Vector3
+---@param planeDir Vector3
+---@param planePos Vector3
+---@return Vector3
+local function ray2Plane(pos,planePos,planeDir)
+    local pdn = planeDir:normalized()
+    local dtp = pdn:dot(planePos - pos)
+    return pos + pdn * dtp
+end
+
+local lmat
+events.TICK:register(function ()
+	local mat = PART_LOCAL:partToWorldMatrix()
+	lmat = lmat or mat
+	local invMat = mat:inverted()
+	
+	SpringCoat:setGravity(mat:applyDir(0,-16,-16))
+	
+	local ppos = player:getPos()
+	local front = mat:applyDir(0,0,1):normalize()
+	
+	SpringCoat:setTarget(ppos)
+	local spos = SpringCoat:samplePos()
+	
+	if front:dot((SpringCoat.pos-ppos):normalize()) < 0 then
+		local lpos = SpringCoat.pos
+		SpringCoat.pos = ray2Plane(SpringCoat.pos,ppos,front)
+		SpringCoat.vel = (SpringCoat.pos-lpos) * 0.05
+	end
+	
+	lmat = mat
+end)
+
+events.RENDER:register(function (delta, ctx, matrix)
+	if ctx ~= "RENDER" then return end
+	local spos = SpringCoat:samplePos(delta)
+	local lmat = PART_LOCAL:partToWorldMatrix():invert()
+	local lpos = lmat:apply(spos):normalize()
+	
+	local rot = dirToAngle(vec(lpos.x,lpos.z,-lpos.y)).x_y
+	---@cast rot Vector3
+	rot.x = math.min(rot.x,5)
+	COAT:setRot(rot.x,0,0)
+	COAT_WING:setRot(rot.x,0,math.clamp(rot.z,-15,15))
+	COAT_LEFT:setRot(rot.x,0,rot.z)
+	COAT_RIGHT:setRot(rot.x,0,rot.z)
+end)

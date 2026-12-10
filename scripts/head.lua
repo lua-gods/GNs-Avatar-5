@@ -33,8 +33,7 @@ events.TICK:register(function()
 	
 	EYES_ANIM_X:setTime(((targetRot.y-springHead.pos.y) / 45) * 1 + 1)
 	EYES_ANIM_Y:setTime((targetRot.x / 90) * 0.5 + 1)
-	
-	targetRot = player:getRot() - vec(0, player:getVehicle() and player:getVehicle():getRot().y or player:getBodyYaw())
+	targetRot = player:getRot() - vec(0, (player:getVehicle() and player:getVehicle():getRot().y) or player:getBodyYaw())
 	targetRot.y = ((-targetRot.y + 180) % 360 - 180)
 	targetRot.x = -targetRot.x
 	
@@ -46,7 +45,6 @@ animations.player.breathing:speed(0.3):play()
 
 events.RENDER:register(function(delta, ctx)
 	if ctx ~= "PAPERDOLL" then
-		MODEL_HEAD:setPos(0, player:isCrouching() and -4 or 0)
 		
 		local headRot = springHead.pos
 		Parts.HEAD:setRot(springHead:samplePos(delta):unpack())

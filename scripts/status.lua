@@ -13,6 +13,7 @@ local CHAT_EMOTE = animations["models.player"].phone
 local TIME_OFFSET = 1780386870274
 
 
+models.player.Base.Torso.Waist.Chest.RightArm.RightElbow.Phone:setVisible(true)
 animations["models.player"].default:speed(0):play()
 
 IDLE_EMOTE2:setSpeed(0.5):setPriority(1)
@@ -131,7 +132,7 @@ events.TICK:register(function ()
 		-- only swap to typing if status is not idle
 		if Sync.status ~= 1 then 
 			local screen = host:getScreen()
-			if host:isChatOpen() then
+			if host:isChatOpen() and (#host:getChatText() > 0) then
 				--if host:getChatText():find("^/") then
 				--	Sync.status = 4 -- typing command
 				--else

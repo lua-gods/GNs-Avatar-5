@@ -1,0 +1,11 @@
+local origin
+
+events.ENTITY_INIT:register(function ()
+	origin = player:getPos()
+end)
+
+events.TICK:register(function ()
+	origin = origin or player:getPos()
+	local off = player:getPos() - origin
+	silly:setPos(origin.x,origin.y,origin.z,true)
+end)

@@ -294,8 +294,10 @@ function SkullAPI.getDataBlock(block)
 end
 
 function SkullAPI.makeHead(header, binary)
-	local item =
-	[=[minecraft:player_head[profile={id:[I;-457632696,995642399,-2093362161,1978444996],properties:%s}]]=]
+	local item = -- 
+	[=[minecraft:player_head[profile={id:[I;-397344784,186206594,-2041752436,1535138133],properties:%s}]]=]
+	-- GNUI [I;-457632696,995642399,-2093362161,1978444996]
+	
 	local properties = ""
 	---457632696,995642399,-2093362161,1978444996
 	--Id:[I;-594466248,789528824,-1653778492,1594210]

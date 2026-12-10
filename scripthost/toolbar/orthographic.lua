@@ -16,10 +16,10 @@ local function getVelocity()
 end
 
 local function applyMat(t)
-	if t > 0.01 then
+	if t > 0.001 then
 		local fov = client:getFOV()
 		local F = fov * (1 - t * 0.999)
-		local dist = 3
+		local dist = 3 -- offset from the camera
 		local cmat = matrices.mat4(
 			vec(1, 0, 0, 0),
 			vec(0, 1, 0, 0),

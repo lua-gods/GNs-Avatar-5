@@ -4,7 +4,7 @@ local entries = {
 	
 	-- trigger datapacks
 	scale = function (size) return "/trigger scale set " .. size end,
-	sit = function () return "/trigger sit" end,
+	--sit = function () return "/trigger sit" end,
 	
 	-- FAWE proxies to WorldEdit
 	["/1"] = function () return "//pos1" end,

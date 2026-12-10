@@ -641,6 +641,8 @@ function RendererAPI:cameraPivot(x, y, z) end
 ---Sets the position offset of the camera in blocks.
 ---
 ---If `pos` is `nil`, the position offset will be removed.
+---
+---NOTE: the offset is in camera space
 ---@generic self
 ---@param self self
 ---@param pos? Vector3
@@ -651,6 +653,8 @@ function RendererAPI:cameraPos(pos) end
 ---
 ---If `x` is `nil`, the position offset will be removed.  
 ---If `y` or `z` are `nil`, they will default to `0`.
+---
+---NOTE: the offset is in camera space
 ---@generic self
 ---@param self self
 ---@param x? number
@@ -710,6 +714,8 @@ function RendererAPI:crosshairOffset(x, y) end
 ---To change the position of the camera, see `:offsetCameraPivot()`.
 ---
 ---If `pos` is `nil`, the eye offset is removed.
+---
+---NOTE: this is in local player space
 ---@generic self
 ---@param self self
 ---@param pos? Vector3
@@ -723,6 +729,8 @@ function RendererAPI:eyeOffset(pos) end
 ---
 ---If `x` is `nil`, the eye offset is removed.  
 ---If `y` or `z` are `nil`, they will default to `0`.
+---
+---NOTE: this is in local player space
 ---@generic self
 ---@param self self
 ---@param x? number

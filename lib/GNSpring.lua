@@ -181,7 +181,11 @@ events.TICK:register(function ()
 			if type(dir) == "number" then
 				pos = math.clamp(pos, target - gr, target + gr)
 			else
-				pos = target + dir:clamped(0, gr)
+				local lpos = pos
+				if dir:length() > gr then
+					pos = target + dir:normalized() * (gr - 0.1)
+					vel = (pos-lpos) * DELTA
+				end
 			end
 		end
 

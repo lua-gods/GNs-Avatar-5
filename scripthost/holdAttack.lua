@@ -1,6 +1,6 @@
 local attack = keybinds:fromVanilla("key.attack")
 
-local SPEED = 5
+local SPEED = 1
 
 local counter = 0
 events.TICK:register(function ()

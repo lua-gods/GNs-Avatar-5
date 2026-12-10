@@ -1,5 +1,5 @@
 -- fuck the action wheel WOOOO!!
-local key = keybinds:fromVanilla("figura.config.action_wheel_button")
+local key = keybinds:newKeybind("Free Cursor","key.keyboard.left.alt")
 
 key.press = function (modifiers, self)
 	host.unlockCursor = true

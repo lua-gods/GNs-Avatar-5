@@ -5,7 +5,7 @@
 \____/_/ |_/ source: https://github.com/lua-gods/GNs-Avatar-4/blob/main/lib/line.lua ]]
 ---@diagnostic disable: param-type-mismatch
 --[────────────────────────────────────────-< CONFIG >-────────────────────────────────────────]--
-local MAX_LINE_UPDATES = 1000
+local MAX_LINE_UPDATES = 100000
 
 local MODEL = models:newPart("gnlinelibline", "WORLD"):scale(16, 16, 16)
 
@@ -16,22 +16,10 @@ local MAX_MS = 1000 / 200 -- replace 200 with max fps cap process
 
 local lines = {} ---@type Line[]
 local queueUpdate = {} ---@type Line[]
+local queueCount = 0
+local nextModelId = 0
 
 local cpos = client:getCameraPos()
-
----@overload fun(pos : Vector3)
----@param x number
----@param y number
----@param z number
----@return Vector3
-local function vec3(x, y, z)
-	local t = type(x)
-	if t == "Vector3" then
-		return x:copy()
-	elseif t == "number" then
-		return vec(x, y, z)
-	end
-end
 
 ---@class Line # A straight path from point A to B
 ---@field id integer
@@ -39,6 +27,7 @@ end
 ---@field a Vector3? # First end of the line
 ---@field b Vector3? # Second end of the line
 ---@field dir Vector3? # The difference between the first and second ends position
+---@field dir_norm Vector3? # Cached normalized direction
 ---@field dir_override Vector3? # Overrides the dir of the line, useful for non world parent parts
 ---@field length number # The distance between the first and second ends
 ---@field width number # The width of the line in meters
@@ -52,24 +41,35 @@ Line.__index = Line
 Line.__type = "gn.line"
 Line._VERSION = "2.2.1"
 
+---@param self Line
+---@return Line
+local function updateDir(self)
+	self.dir = self.b - self.a
+	self.length = self.dir:length()
+	self.dir_norm = self.dir:normalized()
+	return self:update()
+end
+
 ---Creates a new line.
 ---@param preset Line?
 ---@return Line
 function Line.new(preset)
 	preset = preset or {}
 	local next_free = #lines + 1
+	nextModelId = nextModelId + 1
 	local new = setmetatable({}, Line)
 	new.visible = true
 	new.a = preset.a and preset.a:copy() or vec(0, 0, 0)
-	new.b = preset.a and preset.b:copy() or vec(0, 0, 0)
+	new.b = preset.b and preset.b:copy() or vec(0, 0, 0)
 	new.dir = new.b - new.a
-	new.length = 0
-	new.width = preset.width or 0.125
+	new.length = new.dir:length()
+	new.dir_norm = new.dir:normalized()
 	new.width = preset.width or 0.125
 	new.color = preset.color and preset.color:copy() or vec(1, 1, 1)
 	new.opacity = preset.opacity or 1
 	new.depth = preset.depth or 1
-	new.model = MODEL:newSprite("line" .. next_free):setTexture(TEXTURE, 1, 1):setRenderType("CUTOUT_EMISSIVE_SOLID"):setScale(0, 0, 0)
+	new._queue_update = false
+	new.model = MODEL:newSprite("line" .. nextModelId):setTexture(TEXTURE, 1, 1):setRenderType("CUTOUT_EMISSIVE_SOLID"):setScale(0, 0, 0)
 	new.id = next_free
 	lines[next_free] = new
 	return new
@@ -85,21 +85,14 @@ end
 ---@param z2 number
 ---@return Line
 function Line:setAB(x1, y1, z1, x2, y2, z2)
-	if type(x1) == "Vector3" and type(y1) == "Vector3" then
-		self.a = x1:copy()
-		self.b = y1:copy()
-		self.a = x1:copy()
-		self.b = y1:copy()
+	if type(x1) == "Vector3" then
+		self.a:set(x1)
+		self.b:set(y1)
 	else
-		self.a = vec(x1, y1, z1)
-		self.b = vec(x2, y2, z2)
-		self.a = vec(x1, y1, z1)
-		self.b = vec(x2, y2, z2)
+		self.a:set(x1, y1, z1)
+		self.b:set(x2, y2, z2)
 	end
-	self.dir = (self.b - self.a)
-	self.length = self.dir:length()
-	self:update()
-	return self
+	return updateDir(self)
 end
 
 ---Sets the first point of the line.
@@ -109,11 +102,8 @@ end
 ---@param z number
 ---@return Line
 function Line:setA(x, y, z)
-	self.a = vec3(x, y, z)
-	self.dir = (self.b - self.a)
-	self.length = self.dir:length()
-	self:update()
-	return self
+	self.a:set(x, y, z)
+	return updateDir(self)
 end
 
 ---Sets the second point of the line.
@@ -123,11 +113,8 @@ end
 ---@param z number
 ---@return Line
 function Line:setB(x, y, z)
-	self.b = vec3(x, y, z)
-	self.dir = (self.b - self.a)
-	self.length = self.dir:length()
-	self:update()
-	return self
+	self.b:set(x, y, z)
+	return updateDir(self)
 end
 
 ---Sets the width of the line.
@@ -198,10 +185,19 @@ end
 
 ---Frees the line from memory.
 function Line:free()
-	lines[self.id] = nil
+	local idx = self.id
+	if idx then
+		local lastIdx = #lines
+		if idx ~= lastIdx then
+			local last = lines[lastIdx]
+			lines[idx] = last
+			last.id = idx
+		end
+		lines[lastIdx] = nil
+		self.id = nil
+	end
 	self.model:remove()
 	self._queue_update = false
-	self = nil
 end
 
 
@@ -222,8 +218,10 @@ end
 ---gets called automatically if you change a property of the line.
 ---@return Line
 function Line:update()
-	if self.visible then
-		queueUpdate[self.id] = self
+	if self.visible and not self._queue_update then
+		self._queue_update = true
+		queueCount = queueCount + 1
+		queueUpdate[queueCount] = self
 	end
 	return self
 end
@@ -235,39 +233,50 @@ end
 function Line:immediateUpdate()
 	local a = self.a
 	local offset = a - cpos
-	local w, d = self.width, self.dir:normalized()
-	local p = (offset - d * offset:copy():dot(d)):normalize()
+	local w, d = self.width, self.dir_norm
+	local p = (offset - d * offset:dot(d)):normalize()
 	local c = p:copy():cross(d) * w
 	local mat = matrices.mat3(
-		(p:cross(d) * w),
-		(-d * (self.length + w)),
+		c,
+		-d * (self.length + w),
 		p
-	):augmented():translate(a + c * 0.5 - d * w * 0.5)
-	self.model:setMatrix(mat * self.depth)
+	):augmented():translate(a + c * 0.5 - d * (w * 0.5))
+	if self.depth ~= 1 then
+		mat = mat * self.depth
+	end
+	self.model:setMatrix(mat)
 	return self
 end
 
-local lk
 MODEL:setPreRender(function()
 	local c = client:getCameraPos()
 	if (c - cpos):lengthSquared() > 0.001 then
 		cpos = c
-		for _, l in pairs(lines) do
-			l:update()
+		for i = 1, #lines do
+			local l = lines[i]
+			if l.visible and not l._queue_update then
+				l._queue_update = true
+				queueCount = queueCount + 1
+				queueUpdate[queueCount] = l
+			end
 		end
 	end
+
+	if queueCount == 0 then return end
+
 	local time = client:getSystemTime() -- gets the starting time
-	for i = 1, 1000, 1 do
-		local k, l = next(queueUpdate, lk)
-		lk = k
-		if l then
-			if client:getSystemTime() - time > MAX_MS then -- checks if the update took too long
+	local processed = 0
+	while queueCount > 0 and processed < MAX_LINE_UPDATES do
+		local l = queueUpdate[queueCount]
+		queueUpdate[queueCount] = nil
+		queueCount = queueCount - 1
+		if l._queue_update then
+			l._queue_update = false
+			l:immediateUpdate()
+			processed = processed + 1
+			if processed % 16 == 0 and client:getSystemTime() - time > MAX_MS then -- checks if the update took too long
 				break
 			end
-			l:immediateUpdate()
-			queueUpdate[k] = nil
-		else
-			break
 		end
 	end
 end)

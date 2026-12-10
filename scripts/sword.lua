@@ -11,7 +11,7 @@ local SMEAR = models.player.VFX.Smear1
 local alternate = false
 models.player.VFX:setVisible(true)
 models.player.Roll.Sword.glow:setPrimaryRenderType("EMISSIVE_SOLID")
-models.player.Roll.Sword.glow:setPrimaryRenderType("EMISSIVE_SOLID")
+models.player.Base.Torso.Waist.Chest.SwordBack.SwordGlowBack:setPrimaryRenderType("EMISSIVE_SOLID")
 SMEAR:setPrimaryRenderType("EYES")
 :setLight(15,15)
 
@@ -57,7 +57,6 @@ SMEAR:setPrimaryRenderType("CUTOUT_CULL")
 
 --────  SWORD SMEAR PARTICLE  ────────────────────────────────────────────────────────--
 local bb = 1/16
-
 local EXPO = 3
 
 Particles.registerIdentity("sword.smear",SMEAR,0.5,function (p)
@@ -87,7 +86,7 @@ local function setAnimation(anim)
 	end
 end
 
---setAnimation(ANIM_IDLE)
+setAnimation(ANIM_IDLE)
 
 local hasAttack = false
 
@@ -100,6 +99,7 @@ events.ON_PLAY_SOUND:register(function (id, pos, volume, pitch, loop, category, 
 end)
 
 events.TICK:register(function ()
+	hasAttack = hasAttack or (player:getSwingArm() and player:getSwingTime() == 0)
 	local heldItem = player:getHeldItem()
 	local isHoldingSword = heldItem.id:find("_sword$")
 	if isHoldingSword and hasAttack then

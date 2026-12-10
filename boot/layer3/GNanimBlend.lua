@@ -1,5 +1,5 @@
 --[[______   __
-  / ____/ | / / Name: GN ANIM BLEND LIBRARY v2.1.0
+  / ____/ | / / Name: GN ANIM BLEND LIBRARY v2.1.1
  / / __/  |/ /  Desc: a lightweight animation blending service library
 / /_/ / /|  / Author: GNanimates | https://gnon.top | @gn68s
 \____/_/ |_/ License: Mozilla Public License Version 2.0
@@ -57,11 +57,11 @@ end
 
 function Animation:setPlaying(state)
 	if state then
-		if not self:isPlaying() then
+		if self:isStopped() then
 			self:play()
 		end
 	else
-		if self:isPlaying() then
+		if not self:isStopped() then
 			self:stop()
 		end
 	end
