@@ -4,7 +4,7 @@
 - then run:
 
 ```bash
-git clone https://github.com/lua-gods/GNs-Avatar-5 --recurse-submodules
+git clone -b future --recurse-submodules https://github.com/lua-gods/GNs-Avatar-5
 ```
 
 but if you already git cloned and and came back crawling here for not reading this lmao, run these:
