@@ -14,6 +14,11 @@ git submodule init
 git submodule update
 ```
 
+if you want to update your copy of my avatar, run this:
+```bash
+git pull && git submodule update
+```
+
 # Layout
 
 | Path     | Purpose                                                                                         |
