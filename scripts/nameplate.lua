@@ -7,6 +7,7 @@ local Sync = require("lib.GNSync")
 local TextFormatter = require("lib.textFormatter")
 
 Sync.define("name","GNanimates",true)
+Sync.define("name_prefix","${badges}:@gn::back::christmas_hat_emoji:",true)
 Sync.define("clr_from",vectors.hexToRGB("#d3fc7e"),true)
 Sync.define("clr_to",vectors.hexToRGB("#33984b"),true)
 
@@ -28,7 +29,7 @@ local function updateNameComponent()
 	local CLR_FROM =Sync.clr_from
 	local CLR_TO = Sync.clr_to
 	nameComponent = {
-		{ text = "${badges}:@gn::back::christmas_hat_emoji:" },
+		{ text = Sync.name_prefix },
 		--	{ text = ":back::@gn_band:", color = "#" .. vectors.rgbToHex(CLR_FROM) },
 	}
 
@@ -167,8 +168,8 @@ local function updateStatus()
 			end
 			final = final .. component("]")
 		end
+		final = final .. component("\n")
 	end
-	final = final .. component("\n")
 
 	final = final .. ',{"text":"","extra":[' .. nameComponent .. "]}"
 
@@ -220,6 +221,7 @@ nameplate.ENTITY:setOutline(true):setBackgroundColor(0, 0, 0, 0):setPivot(0, 2.2
 updateStatus()
 
 Sync.changes.name:register(function(new) updateNameComponent() updateStatus() end)
+Sync.changes.name_prefix:register(function(new) updateNameComponent() updateStatus() end)
 Sync.changes.clr_from:register(function(new) updateNameComponent() updateStatus() end)
 Sync.changes.clr_to:register(function(new) updateNameComponent() updateStatus() end)
 

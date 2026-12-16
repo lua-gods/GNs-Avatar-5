@@ -45,6 +45,13 @@ myApp = Macro.new(function(self, events, screen, GNUI, btn)
 						sizing={"FIXED","FILL"}
 					},
 					{
+						name="namePrefix",
+						type = "textField",
+						sizing = { "FIXED", "FIT" },
+						size = vec(20,0),
+						wrapText=false,
+					},
+					{
 						name="nameField",
 						type = "textField",
 						sizing = { "FILL", "FIT" },
@@ -63,6 +70,7 @@ myApp = Macro.new(function(self, events, screen, GNUI, btn)
 	local btnColor1 = window:getChild("btnColor1") ---@cast btnColor1 GNUI.Widget.Button
 	local btnColor2 = window:getChild("btnColor2") ---@cast btnColor2 GNUI.Widget.Button
 	local nameField = window:getChild("nameField") ---@cast nameField GNUI.Widget.TextField
+	local namePrefix = window:getChild("namePrefix") ---@cast namePrefix GNUI.Widget.TextField
 	local preview = window:getChild("preview")
 	
 	local function updatePreview()
@@ -105,10 +113,21 @@ myApp = Macro.new(function(self, events, screen, GNUI, btn)
 		updatePreview()
 	end
 	
+	
 	preview:setText(parseJson(Nameplate.getNameComponent()))
 	nameField:setField(Nameplate.getName())
 	nameField.FIELD_CONFIRMED:register(updateName)
 	nameField.FIELD_CHANGED:register(updateName)
+	
+	
+	local function updatePrefix(name)
+		Sync.name_prefix = name
+		updatePreview()
+	end
+	
+	namePrefix:setField(Sync.name_prefix)
+	namePrefix.FIELD_CONFIRMED:register(updatePrefix)
+	namePrefix.FIELD_CHANGED:register(updatePrefix)
 	
 	events.ON_EXIT:register(function ()
 		window:free()
