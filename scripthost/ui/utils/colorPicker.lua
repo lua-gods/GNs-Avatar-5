@@ -98,6 +98,7 @@ return (function(screen, GNUI)
 						minSize = vec(80, 80),
 						style = {
 							type = "quad",
+							sizing="STRETCH",
 							texturePath = "colorWheel",
 						},
 						{
@@ -119,6 +120,7 @@ return (function(screen, GNUI)
 							sizing = { "FILL", "FILL" },
 							style = {
 								type = "quad",
+								sizing="STRETCH",
 								texturePath = "brightness",
 							},
 						},
@@ -141,6 +143,7 @@ return (function(screen, GNUI)
 							sizing = { "FILL", "FILL" },
 							style = {
 								type = "quad",
+								sizing="STRETCH",
 								texturePath = "Hue",
 							},
 						},
@@ -171,6 +174,7 @@ return (function(screen, GNUI)
 							sizing = { "FILL", "FILL" },
 							style = {
 								type = "quad",
+								sizing="STRETCH",
 								texturePath = "saturation",
 							},
 						},
@@ -511,6 +515,7 @@ return (function(screen, GNUI)
 			sizing = { "FILL", "FILL" },
 			style = {
 				type="quad",
+				sizing="STRETCH",
 				texturePath="screenshot",
 			}
 		})

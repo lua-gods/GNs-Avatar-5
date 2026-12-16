@@ -3,51 +3,64 @@
  / / __/  |/ / name: Nameplate Generator
 / /_/ / /|  /  desc: not a library
 \____/_/ |_/ source: link ]]
+local Sync = require("lib.GNSync")
+local TextFormatter = require("lib.textFormatter")
 
+Sync.define("name","GNanimates",true)
+Sync.define("clr_from",vectors.hexToRGB("#d3fc7e"),true)
+Sync.define("clr_to",vectors.hexToRGB("#33984b"),true)
 
-local NAME = "GNᴀɴɪᴍᴀᴛᴇѕ"
 
 local MOTD = ":flag_ph: he/him"
 
 local USE_HEX = false
 
-
 local NameplateAPI = {}
-local CLR_FROM = vectors.hexToRGB("#d3fc7e")
-local CLR_TO = vectors.hexToRGB("#33984b")
+
 
 local CLR_STATUS = vectors.hexToRGB("#AAAAAA")
 local CLR_STATUS_UPDATE = vectors.hexToRGB("#d3fc7e")
 --────────────────────────-< Nameplate Name >-────────────────────────--
 
-local nameComponent = {
-	{ text = "${badges}:@gn:" },
---	{ text = ":back::@gn_band:", color = "#" .. vectors.rgbToHex(CLR_FROM) },
-}
+local nameComponent
 
-local characters = {}
-for character in string.gmatch(NAME, "([%z\1-\127\194-\244][\128-\191]*)") do
-	characters[#characters + 1] = character
-end
-
-local nameLength = #characters
-
-for i=1,#characters do
-	local w = i / nameLength
-	nameComponent[#nameComponent + 1] = {
-		color = "#" .. vectors.rgbToHex(math.lerp(CLR_FROM, CLR_TO, w)),
-		text = characters[i],
+local function updateNameComponent()
+	local CLR_FROM =Sync.clr_from
+	local CLR_TO = Sync.clr_to
+	nameComponent = {
+		{ text = "${badges}:@gn::back::christmas_hat_emoji:" },
+		--	{ text = ":back::@gn_band:", color = "#" .. vectors.rgbToHex(CLR_FROM) },
 	}
+
+	local characters = {}
+	
+	for character in string.gmatch(TextFormatter.toSmallCaps(Sync.name), "([%z\1-\127\194-\244][\128-\191]*)") do
+		characters[#characters + 1] = character
+	end
+
+	local nameLength = #characters
+
+	for i = 1, #characters do
+		local w = i / nameLength
+		nameComponent[#nameComponent + 1] = {
+			color = "#" .. vectors.rgbToHex(math.lerp(CLR_FROM, CLR_TO, w)),
+			text = characters[i],
+		}
+	end
+	---@cast nameComponent string
+	nameComponent = toJson(nameComponent)
 end
----@cast nameComponent string
-nameComponent = toJson(nameComponent)
+
+updateNameComponent()
+
+
 
 --────────────────────────-< Nameplate Status >-────────────────────────--
 
-local motdComponent = toJson{
-	text=MOTD.." ",
-	color="gray"
-}
+local motdComponent = toJson({
+	text = MOTD .. " ",
+	color = "gray",
+})
 
 local function toHex(k)
 	local i = k
@@ -63,14 +76,14 @@ local function toHex(k)
 end
 
 local function component(text, color)
-	return ',{"text":"' ..
-		 tostring(text) ..
-		 '","color":"' .. ("#" .. vectors.rgbToHex(color or CLR_STATUS)) .. '"}'
+	return ',{"text":"' .. tostring(text) .. '","color":"' .. ("#" .. vectors.rgbToHex(color or CLR_STATUS)) .. '"}'
 end
 
 local function flicker(number)
-	return component(string.format("%02d",math.floor(number)),
-		math.lerp(CLR_STATUS_UPDATE, CLR_STATUS, math.clamp(number % 1, 0, 1)))
+	return component(
+		string.format("%02d", math.floor(number)),
+		math.lerp(CLR_STATUS_UPDATE, CLR_STATUS, math.clamp(number % 1, 0, 1))
+	)
 end
 
 local status
@@ -84,34 +97,34 @@ local function updateStatus()
 	end
 
 	final = final .. '{"text":""}'
-	
+
 	if status then
 		final = final .. component("[")
 
 		if USE_HEX then
 			if statusTime then
-				local time      = client:getSystemTime()
+				local time = client:getSystemTime()
 				local timeSince = ((time - statusTime) / 1000)
-				final           = final .. component(status .. " " .. toHex((timeSince)):upper())
-				final           = final .. component("]")
+				final = final .. component(status .. " " .. toHex(timeSince):upper())
+				final = final .. component("]")
 			end
 		else
 			if statusTime then
-				local time       = client:getSystemTime()
-				local timeSince  = ((time - statusTime) / 1000)
+				local time = client:getSystemTime()
+				local timeSince = ((time - statusTime) / 1000)
 
-				local second     = timeSince % 60
-				local minute     = timeSince / 60
-				local hour       = minute / 60
-				local day        = hour / 24
-				local week       = day / 7
-				local month      = week / 4
-				local year       = month / 12
-				local century    = year / 100
+				local second = timeSince % 60
+				local minute = timeSince / 60
+				local hour = minute / 60
+				local day = hour / 24
+				local week = day / 7
+				local month = week / 4
+				local year = month / 12
+				local century = year / 100
 				local millennium = century / 10
-				minute           = minute % 60
+				minute = minute % 60
 
-				final            = final .. component(status .. " ")
+				final = final .. component(status .. " ")
 
 				if millennium > 1 then
 					final = final .. flicker(millennium)
@@ -153,11 +166,10 @@ local function updateStatus()
 				final = final .. flicker(second)
 			end
 			final = final .. component("]")
-			
 		end
 	end
 	final = final .. component("\n")
-	
+
 	final = final .. ',{"text":"","extra":[' .. nameComponent .. "]}"
 
 	final = final .. "]"
@@ -171,6 +183,29 @@ function NameplateAPI.setStatus(title, time)
 	status = title
 	statusTime = time
 end
+
+function NameplateAPI.setName(name)
+	Sync.name = name
+end
+
+function NameplateAPI.getName()
+	return Sync.name
+end
+
+function NameplateAPI.setColorFrom(colorFrom)
+	Sync.clr_from = vectors.rgbToHex(colorFrom)
+end
+
+function NameplateAPI.setColorTo(colorTo)
+	Sync.clr_to = vectors.rgbToHex(colorTo)
+end
+
+function NameplateAPI.getNameComponent()
+	return nameComponent
+end
+
+--────────────────────────-< Bootstrap >-────────────────────────--
+
 events.TICK:register(function()
 	local time = client:getSystemTime()
 	local currentTime = client:getSystemTime()
@@ -181,14 +216,12 @@ events.TICK:register(function()
 	updateStatus()
 end)
 
---────────────────────────-< Bootstrap >-────────────────────────--
-
-nameplate.ENTITY
-:setOutline(true)
-:setBackgroundColor(0, 0, 0, 0)
-:setPivot(0,2.2,0)
+nameplate.ENTITY:setOutline(true):setBackgroundColor(0, 0, 0, 0):setPivot(0, 2.2, 0)
 updateStatus()
 
+Sync.changes.name:register(function(new) updateNameComponent() updateStatus() end)
+Sync.changes.clr_from:register(function(new) updateNameComponent() updateStatus() end)
+Sync.changes.clr_to:register(function(new) updateNameComponent() updateStatus() end)
 
 
 return NameplateAPI

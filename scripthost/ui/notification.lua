@@ -132,6 +132,7 @@ function notify(message, title, icon, manual)
 			},
 			{
 				sizing = { "FIXED", "FIT" },
+				layout="FIXED",
 				name = "middle",
 				size = vec(WIDTH,0),
 			},

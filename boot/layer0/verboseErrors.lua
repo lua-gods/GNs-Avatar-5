@@ -11,7 +11,7 @@ if VERBOSE_ERRORS then
 	
 	function math.lerp(a,b,t)
 		local ta, tb, tt = type(a), type(b), type(t)
-		assert(ta == "number" or ta == "Vector2" or ta == "Vector3" or ta == "Matrix2" or ta == "Matrix3" or ta == "Matrix4", "unexpected value to lerp "..ta)
+		assert(ta == "number" or ta == "Vector2" or ta == "Vector3" or ta == "Vector4" or ta == "Matrix2" or ta == "Matrix3" or ta == "Matrix4", "unexpected value to lerp "..ta)
 		assert(ta == tb,"tried to lerp invalid types,\n ("..ta..", "..tb..")")
 		assert(tt == "number","tried to lerp with invalid t type, ("..tt..")")
 		return a + (b - a) * t

@@ -74,7 +74,7 @@ flyMacro = Macros.new(function(macro,events)
 	end)
 end)
 
-Sync.changes.isFlying:register(function(state)
+Sync.define("isFlying", false):register(function(state)
 	flyMacro:setActive(state)
 end)
 

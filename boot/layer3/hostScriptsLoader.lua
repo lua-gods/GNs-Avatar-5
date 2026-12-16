@@ -73,11 +73,12 @@ else -- cache in local scripts
 	for _, path in pairs(paths) do
 		local content = getScript(path)
 		local checksum = calcChecksum(content)
+		addScript(path,nil,"NBT")
 
 		contents[path] = content
 		checksums = checksums .. '["' .. path .. '"]="' .. checksum .. '",'
 	end
-
+	silly:updateAvatarSize()
 	checksums = checksums .. "}"
 	addScript("checksums", checksums)
 	config:save("content", contents)

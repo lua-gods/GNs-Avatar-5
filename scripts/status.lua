@@ -1,8 +1,11 @@
 
 --────────────────────────-< DEPENDENCIES >-────────────────────────--
 local Nameplate = require("scripts.nameplate")
-local Sync = require('lib.GNSync')
+local Sync = require("lib.GNSync")
 local LocalChecker = require("lib.localChecker")
+
+local onStatusChanged = Sync.define("status", 0)
+local onTimeSinceChanged = Sync.define("timeSince")
 
 if avatar:getMaxTickCount() <= 8192 then return end
 --────────────────────────-< CONFIG >-────────────────────────--
@@ -110,14 +113,14 @@ LocalChecker.changed:register(function (value)
 	updateStatus()
 end)
 
-Sync.changes.status:register(function (value)
+onStatusChanged:register(function (value)
 	updateStatus()
 	if host:isHost() then
 		Sync.timeSince = math.floor((client:getSystemTime() - TIME_OFFSET) / 1000)
 	end
 end)
 
-Sync.changes.timeSince:register(function (value)
+onTimeSinceChanged:register(function (value)
 	updateStatus()
 end)
 

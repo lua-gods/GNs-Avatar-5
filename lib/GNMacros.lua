@@ -14,18 +14,18 @@ local Event = require("./GNEvent") ---@type GN.Event
 ---@class GN.MacrosAPI
 local MacrosAPI = {}
 
----@alias GN.MacrosRewrite.init fun(macro: GN.Macros,events: GN.MacrosRewrite.EventsAPI,...:any)
+---@alias GN.MacrosRewrite.init fun(macro: GN.Macros,events: GN.Macros.EventsAPI,...:any)
 
 ---@class GN.Macros
 ---@field active boolean
 ---@field init GN.MacrosRewrite.init
----@field events GN.MacrosRewrite.EventsAPI?
+---@field events GN.Macros.EventsAPI?
 ---@field hooks table<string,function[]>
 local Macros = {}
 Macros.__index = Macros
 
 
----@class GN.MacrosRewrite.EventsAPI : EventsAPI
+---@class GN.Macros.EventsAPI : EventsAPI
 ---@field ON_EXIT GN.Event
 
 local eventsMetatable = {}

@@ -29,6 +29,7 @@
 			"libhost": "resource",
 			"host": "constant",
 		},
-		"markdown-mermaid.darkModeTheme":"dark"
+		"markdown-mermaid.darkModeTheme": "dark",
+		"stylua.targetReleaseVersion": "latest"
 	},
 }

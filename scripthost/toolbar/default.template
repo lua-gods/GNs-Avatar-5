@@ -2,7 +2,11 @@ local Macro = require("lib.GNMacros")
 
 local myApp
 
-myApp = Macro.new(function (events, screen, GNUI)
+---@param events GN.Macros.EventsAPI
+---@param screen GNUI.Canvas
+---@param GNUI GNUIAPI
+---@param btn GNUI.Box
+myApp = Macro.new(function (events, screen, btn, GNUI)
 end)
 
 return myApp

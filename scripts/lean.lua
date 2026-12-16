@@ -33,9 +33,17 @@ events.TICK:register(function()
 	
 	EYES_ANIM_X:setTime(((targetRot.y-springHead.pos.y) / 45) * 1 + 1)
 	EYES_ANIM_Y:setTime((targetRot.x / 90) * 0.5 + 1)
-	targetRot = player:getRot() - vec(0, (player:getVehicle() and player:getVehicle():getRot().y) or player:getBodyYaw())
-	targetRot.y = ((-targetRot.y + 180) % 360 - 180)
-	targetRot.x = -targetRot.x
+	
+	local vehicle = player:getVehicle()
+	local pose = player:getPose()
+	if pose == "FALL_FLYING" or pose == "SWIMMING" then
+		targetRot = vec(0,0)
+	else
+		targetRot = player:getRot() - vec(0, ((vehicle and vehicle:isLiving()) and vehicle:getRot().y) or player:getBodyYaw())
+		targetRot.y = ((-targetRot.y + 180) % 360 - 180)
+		targetRot.y = math.clamp(targetRot.y,-60,60)
+		targetRot.x = -targetRot.x
+	end
 	
 	springHead:setTarget(targetRot * vec(0.8, 0.5))
 	springBody:setTarget(targetRot * vec(0.2, 0.5))

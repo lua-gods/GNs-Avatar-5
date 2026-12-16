@@ -1,0 +1,163 @@
+if false then return end
+
+local GNUI = require("libhost.GNUI.init")
+local screen = GNUI.getScreen()
+
+local SIZE = vec(150, 120)
+local LINE_WIDTH = 1.2
+local FILL_OPACITY = 0.2
+local PAD = 1.5
+
+local CLR = vec(1, 1, 1)
+local CLR_BG = vec(0.1, 0.1, 0.1)
+
+local CLR_BG_RGBA = CLR_BG:augmented(1)
+local CLR_FILL_RGBA = math.lerp(CLR_BG, CLR, FILL_OPACITY):augmented(1)
+local AA_RADIUS = LINE_WIDTH * 0.5 + 0.5
+
+local bgR, bgG, bgB = CLR_BG.x, CLR_BG.y, CLR_BG.z
+local fillR, fillG, fillB = CLR_FILL_RGBA.x, CLR_FILL_RGBA.y, CLR_FILL_RGBA.z
+local lineR, lineG, lineB = CLR.x, CLR.y, CLR.z
+
+local graphTexture = textures:newTexture("graph", SIZE.x, SIZE.y)
+graphTexture:fill(0, 0, SIZE.x, SIZE.y, CLR_BG_RGBA)
+graphTexture:update()
+
+local window = screen:parse{
+	style = "opaque",
+	sizing = { "FIT", "FIT" },
+	{
+		name = "graph",
+		type = "box",
+		size = SIZE,
+		style = {
+			type = "quad",
+			texturePath = "graph",
+		},
+	},
+}
+
+local graph = window:getChild("graph")
+local sprite = graph:getSprite()
+---@cast sprite GNUI.Sprite.Quad
+
+local clamp = math.clamp
+local floor = math.floor
+local ceil = math.ceil
+local min = math.min
+local max = math.max
+local abs = math.abs
+local sqrt = math.sqrt
+
+
+---@param colX integer
+---@param a number
+---@param b number
+---@param c number
+local function drawColumn(colX, a, b, c)
+	local yL = a
+	local yM = 0.25 * a + 0.5 * b + 0.25 * c
+	local yR = c
+
+	local dy1 = yM - yL
+	local l1Sq = 0.25 + dy1 * dy1
+	local dy2 = yR - yM
+	local l2Sq = 0.25 + dy2 * dy2
+
+	local mid1 = 0.5 * (yL + yM)
+	local span1 = 1 / (abs(dy1) + 1)
+	local mid2 = 0.5 * (yM + yR)
+	local span2 = 1 / (abs(dy2) + 1)
+
+	local minY = min(yL, yM, yR)
+	local maxY = max(yL, yM, yR)
+
+	local h = SIZE.y
+	local yTop = clamp(floor(minY - AA_RADIUS), 0, h)
+	local yBot = clamp(ceil(maxY + AA_RADIUS), yTop, h)
+	local bandH = yBot - yTop
+
+	if yTop > 0 then
+		graphTexture:fill(colX, 0, 1, yTop, CLR_BG_RGBA)
+	end
+
+	if bandH > 0 then
+		graphTexture:applyFunc(colX, yTop, 1, bandH, function(_, _, py)
+			local yc = py + 0.5
+
+			-- Distance to left half-segment (-0.5, yL) -> (0, yM)
+			local t1 = clamp((0.25 + (yc - yL) * dy1) / l1Sq, 0, 1)
+			local dx1 = 0.5 * (t1 - 1)
+			local dy_1 = yL + t1 * dy1 - yc
+			local d1Sq = dx1 * dx1 + dy_1 * dy_1
+
+			-- Distance to right half-segment (0, yM) -> (0.5, yR)
+			local t2 = clamp(((yc - yM) * dy2) / l2Sq, 0, 1)
+			local dx2 = 0.5 * t2
+			local dy_2 = yM + t2 * dy2 - yc
+			local d2Sq = dx2 * dx2 + dy_2 * dy_2
+
+			local d = sqrt(min(d1Sq, d2Sq))
+			local lineCov = clamp(AA_RADIUS - d, 0, 1)
+
+			-- Anti-aliased area coverage below the curve
+			local fill1 = clamp((yc - mid1) * span1 + 0.5, 0, 1)
+			local fill2 = clamp((yc - mid2) * span2 + 0.5, 0, 1)
+			local fillCov = 0.5 * (fill1 + fill2)
+
+			local r = bgR + (fillR - bgR) * fillCov
+			local g = bgG + (fillG - bgG) * fillCov
+			local bl = bgB + (fillB - bgB) * fillCov
+
+			return vec(
+				r + (lineR - r) * lineCov,
+				g + (lineG - g) * lineCov,
+				bl + (lineB - bl) * lineCov,
+				1
+			)
+		end)
+	end
+
+	if yBot < h then
+		graphTexture:fill(colX, yBot, 1, h - yBot, CLR_FILL_RGBA)
+	end
+end
+
+local x = 0
+local y0, y1, y2
+
+---@param value number Normalized value in [0, 1]
+local function pushSample(value)
+	local y = math.lerp(SIZE.y - PAD, PAD, clamp(value, 0, 1))
+
+	if x == 0 then
+		y0, y1, y2 = y, y, y
+		drawColumn(0, y, y, y)
+	else
+		y0, y1, y2 = y1, y2, y
+		local m0 = (y0 + y1) * 0.5
+		local m1 = (y1 + y2) * 0.5
+		drawColumn((x - 1) % SIZE.x, m0, y1, m1)
+		drawColumn(x % SIZE.x, m1, y2, y2)
+	end
+
+	graphTexture:update()
+
+	if x >= SIZE.x then
+		local u = (x + 1) % SIZE.x
+		sprite:setUV(u, 0, u + SIZE.x, SIZE.y)
+	end
+
+	x = x + 1
+end
+
+events.TICK:register(function()
+	if not player:isLoaded() then return end
+
+	local value
+	--value = math.sin(x * 0.1) * 0.2 + 0.2
+	local l, h = world.getBuildHeight()
+	value = (player:getPos().y - l) / (h - l)
+
+	pushSample(value)
+end)

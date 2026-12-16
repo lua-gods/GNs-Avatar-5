@@ -32,6 +32,11 @@ local ENTRIES = {
 		path = "info",
 		icon = ":info:",
 	},
+	{
+		name = "Nameplate",
+		path = "nameplate",
+		icon = ":mci_name_tag:",
+	},
 	{gap=true},
 	--	
 	{
@@ -44,7 +49,6 @@ local ENTRIES = {
 --		path = "colorize",
 --		icon = ":mcb_white_stained_glass:",
 --	},
-	{gap=true},
 --	
 	{
 		name = "File Importer",
