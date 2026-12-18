@@ -31,12 +31,15 @@ Quaternion.__mul = function (lhs, rhs)
 end
 
 Quaternion.__div = function (lhs, rhs)
-	return Quaternion.new(
-		lhs.x/rhs.x,
-		lhs.y/rhs.y,
-		lhs.z/rhs.z,
-		lhs.w/rhs.w
-	)
+	if type(rhs) == "number" then
+		return Quaternion.new(
+			lhs.x / rhs,
+			lhs.y / rhs,
+			lhs.z / rhs,
+			lhs.w / rhs
+		)
+	end
+	return lhs * rhs:clone():invert()
 end
 
 ---@operator unm: Quaternion
@@ -135,20 +138,20 @@ function Quaternion:copy(quat)
 	return self
 end
 
----Sets the Quaternion from euler angles, in degrees
+---Sets the Quaternion from euler angles, in degrees (ZYX order)
 ---@param eular Vector3
 ---@return Quaternion
 function Quaternion:setFromEular(eular)
-	local x,y,z = math.rad(-eular.x),math.rad(-eular.y),math.rad(-eular.z)
+	local x,y,z = math.rad(eular.x),math.rad(eular.y),math.rad(eular.z)
 	local cos,sin = math.cos,math.sin
 
 	local c1,c2,c3 = cos(x/2),cos(y/2),cos(z/2)
 	local s1,s2,s3 = sin(x/2),sin(y/2),sin(z/2)
-	-- order is ZYX
-	self.x = s1 * c2 * c3 - c1 * s2 * s3;
-	self.y = c1 * s2 * c3 + s1 * c2 * s3;
-	self.z = c1 * c2 * s3 + s1 * s2 * c3;
-	self.w = c1 * c2 * c3 - s1 * s2 * s3;
+	-- order is ZYX (q = qz * qy * qx)
+	self.x = s1 * c2 * c3 - c1 * s2 * s3
+	self.y = c1 * s2 * c3 + s1 * c2 * s3
+	self.z = c1 * c2 * s3 - s1 * s2 * c3
+	self.w = c1 * c2 * c3 + s1 * s2 * s3
 	return self
 end
 
@@ -166,37 +169,48 @@ function Quaternion:setFromAxisAngle(axis, angle)
 end
 
 
----NOTE: BUGGY, INNACURATE
+---Sets the Quaternion from the rotation component of a matrix
 ---@param matrix Matrix4
 ---@return Quaternion
 function Quaternion:setFromMatrix(matrix)
-	local trace = matrix.v11 + matrix.v22 + matrix.v33
+	local m11, m12, m13 = matrix.v11, matrix.v12, matrix.v13
+	local m21, m22, m23 = matrix.v21, matrix.v22, matrix.v23
+	local m31, m32, m33 = matrix.v31, matrix.v32, matrix.v33
+
+	local sx = math.sqrt(m11 * m11 + m21 * m21 + m31 * m31)
+	local sy = math.sqrt(m12 * m12 + m22 * m22 + m32 * m32)
+	local sz = math.sqrt(m13 * m13 + m23 * m23 + m33 * m33)
+	if sx > 0 then m11, m21, m31 = m11 / sx, m21 / sx, m31 / sx end
+	if sy > 0 then m12, m22, m32 = m12 / sy, m22 / sy, m32 / sy end
+	if sz > 0 then m13, m23, m33 = m13 / sz, m23 / sz, m33 / sz end
+
+	local trace = m11 + m22 + m33
 	if trace > 0 then
 		local s = math.sqrt(trace + 1.0) * 2
 		self.w = 0.25 * s
-		self.x = (matrix.v32 - matrix.v23) / s
-		self.y = (matrix.v13 - matrix.v31) / s
-		self.z = (matrix.v21 - matrix.v12) / s
-	elseif matrix.v11 > matrix.v22 and matrix.v11 > matrix.v33 then
-		local s = math.sqrt(1.0 + matrix.v11 - matrix.v22 - matrix.v33) * 2
-		self.w = (matrix.v32 - matrix.v23) / s
+		self.x = (m32 - m23) / s
+		self.y = (m13 - m31) / s
+		self.z = (m21 - m12) / s
+	elseif m11 > m22 and m11 > m33 then
+		local s = math.sqrt(1.0 + m11 - m22 - m33) * 2
+		self.w = (m32 - m23) / s
 		self.x = 0.25 * s
-		self.y = (matrix.v12 + matrix.v21) / s
-		self.z = (matrix.v13 + matrix.v31) / s
-	elseif matrix.v22 > matrix.v33 then
-		local s = math.sqrt(1.0 + matrix.v22 - matrix.v11 - matrix.v33) * 2
-		self.w = (matrix.v13 - matrix.v31) / s
-		self.x = (matrix.v12 + matrix.v21) / s
+		self.y = (m12 + m21) / s
+		self.z = (m13 + m31) / s
+	elseif m22 > m33 then
+		local s = math.sqrt(1.0 + m22 - m11 - m33) * 2
+		self.w = (m13 - m31) / s
+		self.x = (m12 + m21) / s
 		self.y = 0.25 * s
-		self.z = (matrix.v23 + matrix.v32) / s
+		self.z = (m23 + m32) / s
 	else
-		local s = math.sqrt(1.0 + matrix.v33 - matrix.v11 - matrix.v22) * 2
-		self.w = (matrix.v21 - matrix.v12) / s
-		self.x = (matrix.v13 + matrix.v31) / s
-		self.y = (matrix.v23 + matrix.v32) / s
+		local s = math.sqrt(1.0 + m33 - m11 - m22) * 2
+		self.w = (m21 - m12) / s
+		self.x = (m13 + m31) / s
+		self.y = (m23 + m32) / s
 		self.z = 0.25 * s
 	end
-	return self
+	return self:normalize()
 end
 
 ---@param vfrom Vector3
@@ -223,7 +237,7 @@ function Quaternion:setFromUnitVectors(vfrom, vto)
 		self.z = vfrom.x * vto.y - vfrom.y * vto.x
 		self.w = r
 	end
-	return self
+	return self:normalize()
 end
 
 ---@param q Quaternion
@@ -239,7 +253,7 @@ function Quaternion:rotateTowards(q,step)
 	local angle = self:angleTo(q)
 	if angle == 0 then return self end
 	local t = math.min(1, step / angle)
-	return self
+	return self:slerp(q, t)
 end
 
 function Quaternion:identity()
@@ -253,7 +267,15 @@ end
 --- Inverts this quaternion.
 ---@return Quaternion
 function Quaternion:invert()
-	return self:conjugate()
+	local lenSq = self:lengthSq()
+	if lenSq == 0 then
+		return self:identity()
+	end
+	self.x = -self.x / lenSq
+	self.y = -self.y / lenSq
+	self.z = -self.z / lenSq
+	self.w = self.w / lenSq
+	return self
 end
 
 --- Inverts this quaternion.
@@ -294,11 +316,10 @@ function Quaternion:normalize()
 		self.z = self.z / len
 		self.w = self.w / len
 	else
-		len = 1 / len
-		self.x = self.x * len
-		self.y = self.y * len
-		self.z = self.z * len
-		self.w = self.w * len
+		self.x = 0
+		self.y = 0
+		self.z = 0
+		self.w = 1
 	end
 	return self
 end
@@ -325,7 +346,7 @@ function Quaternion:multiplyQuaternions(a,b)
 	local qax, qay, qaz, qaw = a.x, a.y, a.z, a.w
 	local qbx, qby, qbz, qbw = b.x, b.y, b.z, b.w
 	
-	self.x = qax * qbw + qaw * qbx + qay * qbz - qaz * qbx
+	self.x = qax * qbw + qaw * qbx + qay * qbz - qaz * qby
 	self.y = qay * qbw + qaw * qby + qaz * qbx - qax * qbz
 	self.z = qaz * qbw + qaw * qbz + qax * qby - qay * qbx
 	self.w = qaw * qbw - qax * qbx - qay * qby - qaz * qbz
@@ -337,23 +358,29 @@ end
 function Quaternion:getMatrix()
 	local mat = matrices.mat4()
 	local x,y,z,w = self.x,self.y,self.z,self.w
+	local len = math.sqrt(x*x + y*y + z*z + w*w)
+	if len > 0 then
+		x, y, z, w = x / len, y / len, z / len, w / len
+	else
+		x, y, z, w = 0, 0, 0, 1
+	end
 	local x2,y2,z2 = x+x, y+y, z+z
 	local xx, xy, xz = x*x2, x*y2, x*z2
 	local yy, yz, zz = y*y2, y*z2, z*z2
 	local wx, wy, wz = w*x2, w*y2, w*z2
 
 	mat.v11 = 1 - (yy+zz)
-	mat.v21 = xy - wz
-	mat.v31 = xz + wy
+	mat.v21 = xy + wz
+	mat.v31 = xz - wy
 	mat.v41 = 0
 	
-	mat.v12 = xy + wz
+	mat.v12 = xy - wz
 	mat.v22 = 1 - (xx+zz)
-	mat.v32 = yz - wx
+	mat.v32 = yz + wx
 	mat.v42 = 0
 	
-	mat.v13 = xz - wy
-	mat.v23 = yz + wx
+	mat.v13 = xz + wy
+	mat.v23 = yz - wx
 	mat.v33 = 1 - (xx+yy)
 	mat.v43 = 0
 	
@@ -364,23 +391,25 @@ function Quaternion:getMatrix()
 	return mat
 end
 
----Returns an eular angles representation of this quaternion.
+---Returns an eular angles representation of this quaternion, in degrees (ZYX order).
 ---@return Vector3
 function Quaternion:getEular()
 	local mat = self:getMatrix()
 
-	local x = math.asin(math.clamp(mat.v23, -1,1))
-	local y,z
-	if math.abs(mat.v23) < 0.99999 then
-		y = math.atan2(-mat.v13, mat.v33)
-		z = math.atan2(-mat.v21, mat.v22)
+	local y = math.asin(math.clamp(-mat.v31, -1, 1))
+	local x, z
+	if math.abs(mat.v31) < 0.9999999 then
+		x = math.atan2(mat.v32, mat.v33)
+		z = math.atan2(mat.v21, mat.v11)
 	else
-		--x = 0
-		y = math.atan2(- mat.v12, mat.v11) * math.sign(-mat.v23)
 		z = 0
+		if mat.v31 < 0 then
+			x = math.atan2(mat.v12, mat.v22)
+		else
+			x = math.atan2(-mat.v12, mat.v22)
+		end
 	end
 
-	
 	return vectors.vec3(math.deg(x), math.deg(y), math.deg(z))
 end
 
@@ -389,7 +418,7 @@ end
 ---@param t number
 ---@return Quaternion
 function Quaternion:slerp(qb, t)
-	if t == 1 then return self end
+	if t == 0 then return self end
 	if t == 1 then return self:copy(qb) end
 
 	local x = self.x
@@ -421,7 +450,7 @@ function Quaternion:slerp(qb, t)
 		self.x = s * x + t * self.x
 		self.y = s * y + t * self.y
 		self.z = s * z + t * self.z
-		return self
+		return self:normalize()
 	end
 	
 	local sin_half_theta = math.sqrt(sqr_sin_half_theta)
@@ -451,7 +480,7 @@ function Quaternion:random()
 	local theta1 = 2 * math.pi * math.random()
 	local theta2 = 2 * math.pi * math.random()
 
-	local x0 = math.sin(theta1) * math.cos(theta2)
+	local x0 = math.random()
 	local r1 = math.sqrt(1 - x0)
 	local r2 = math.sqrt(x0)
 
@@ -472,6 +501,11 @@ function Quaternion:equals(q)
 		and self.y == q.y
 		and self.z == q.z
 		and self.w == q.w
+end
+
+---@return Vector4
+function Quaternion:getVector()
+	return vec(self.x,self.y,self.z,self.w)
 end
 
 return Quaternion
