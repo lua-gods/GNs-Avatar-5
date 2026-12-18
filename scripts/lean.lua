@@ -49,8 +49,6 @@ events.TICK:register(function()
 	springBody:setTarget(targetRot * vec(0.2, 0.5))
 end)
 
-animations.player.breathing:speed(0.3):play()
-
 events.RENDER:register(function(delta, ctx)
 	if ctx ~= "PAPERDOLL" then
 		

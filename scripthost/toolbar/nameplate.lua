@@ -3,6 +3,7 @@ local Macro = require("lib.GNMacros")
 local ColorPicker = require("scripthost.ui.utils.colorPicker")
 local Nameplate = require("scripts.nameplate")
 local Sync = require("lib.GNSync")
+local HideUI = require("scripthost.hideUI")
 
 local myApp
 
@@ -11,6 +12,7 @@ local myApp
 ---@param GNUI GNUIAPI
 ---@param btn GNUI.Box
 myApp = Macro.new(function(self, events, screen, GNUI, btn)
+	HideUI.CHAT.nameplateEditor = true
 	local window = btn:parse({
 		style = "opaque",
 		size = vec(100, 100),
@@ -131,6 +133,7 @@ myApp = Macro.new(function(self, events, screen, GNUI, btn)
 	
 	events.ON_EXIT:register(function ()
 		window:free()
+		HideUI.CHAT.nameplateEditor = nil
 	end)
 end)
 

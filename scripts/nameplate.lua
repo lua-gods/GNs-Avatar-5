@@ -11,8 +11,9 @@ Sync.define("name_prefix","${badges}:@gn::back::christmas_hat_emoji:",true)
 Sync.define("clr_from",vectors.hexToRGB("#d3fc7e"),true)
 Sync.define("clr_to",vectors.hexToRGB("#33984b"),true)
 
+nameplate.ENTITY:setPos(0,0.3,0)
 
-local MOTD = ":flag_ph: he/him"
+local MOTD = ":flag_ph: he/him\n"
 
 local USE_HEX = false
 

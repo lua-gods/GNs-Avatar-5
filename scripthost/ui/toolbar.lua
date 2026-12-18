@@ -37,6 +37,11 @@ local ENTRIES = {
 		path = "nameplate",
 		icon = ":mci_name_tag:",
 	},
+	{
+		name = "Emotes",
+		path = "emote",
+		icon = ":hug:",
+	},
 	{gap=true},
 	--	
 	{
@@ -54,6 +59,11 @@ local ENTRIES = {
 		name = "File Importer",
 		path = "file",
 		icon = ":folder_paper:",
+	},
+	{
+		name = "UI Hider",
+		path = "elementHider",
+		icon = ":eyes:",
 	},
 --	{
 --		name = "Notepad [IMPLEMENT]",

@@ -22,6 +22,7 @@ local SLIDE = p.slide
 local JUMP1 = p.jump1
 local JUMP2 = p.jump2
 
+IDLE:setSpeed(0.3)
 WALK:setBlendDuration(0.1, 0.3)
 JUMP1:speed(0):setBlendDuration(0.15)
 JUMP2:speed(0):setBlendDuration(0.15)
