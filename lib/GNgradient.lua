@@ -93,7 +93,7 @@ end
 
 ---Sets the color of the point with the given ID in the gradient.
 ---@param id integer
----@param clr Color
+---@param clr Vector3|Vector4|string
 ---@return GN.Gradient
 function Gradient:setColor(id, clr)
 	self.colors[id] = gncommon.color(clr).xyz

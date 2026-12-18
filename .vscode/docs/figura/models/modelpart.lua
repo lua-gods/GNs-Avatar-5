@@ -108,7 +108,7 @@ function ModelPart:newText(name) end
 ---will be one frame behind.
 ---
 ---This matrix will not update if the part is not visible. (Unless you are in first-person.)
----@*error The matrix is incorrect if the camera is rolled.
+---@error The matrix is incorrect if the camera is rolled.
 ---@return Matrix4
 ---@nodiscard
 function ModelPart:partToWorldMatrix() end
@@ -262,9 +262,9 @@ function ModelPart:getPrimaryColor() end
 ---Gets the defined textures in the given internal texture index.
 ---
 ---This function does *not* do what it says it does in-game.
----@*error In-game description is wrong and is missing the param and return type.
----@*error Missing an alias.
----@*vmerror if `index` does not point to a valid texture index.
+---@error In-game description is wrong and is missing the param and return type.
+---@error Missing an alias.
+---@vmerror if `index` does not point to a valid texture index.
 ---@param index integer
 ---@return ModelPart.textureIndex
 ---@nodiscard
@@ -305,8 +305,8 @@ function ModelPart:getSecondaryColor() end
 ---Gets the defined textures in the given internal texture index.
 ---
 ---This function does *not* do what it says it does in-game.
----@*error In-game description is wrong and is missing the param and return type.
----@*vmerror if `index` does not point to a valid texture index.
+---@error In-game description is wrong and is missing the param and return type.
+---@vmerror if `index` does not point to a valid texture index.
 ---@param index integer
 ---@return ModelPart.textureIndex
 ---@nodiscard
@@ -355,7 +355,7 @@ function ModelPart:getTask(name) end
 ---Gets a list of all textures the avatar's models use.
 ---
 ---This function does *not* do what it says it does in-game.
----@*error In-game description is wrong.
+---@error In-game description is wrong.
 ---@return Texture[]
 ---@nodiscard
 function ModelPart:getTextures() end

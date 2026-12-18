@@ -22,7 +22,7 @@ function HttpRequestBuilder:send() end
 ---===== GETTERS =====---
 
 ---Gets the current body of this request.
----@*error Missing doc string and odd return type.
+---@error Missing doc string and odd return type.
 ---@return (InputStream | Buffer)?
 ---@nodiscard
 function HttpRequestBuilder:getBody() end

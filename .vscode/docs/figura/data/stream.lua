@@ -51,7 +51,7 @@ function InputStream:read() end
 function InputStream:readAsync() end
 
 ---Resets the position of this stream to the latest mark placed by `:mark()`.
----@*vmerror If marking is not supported.
+---@vmerror If marking is not supported.
 function InputStream:reset() end
 
 ---Skips the given amount of bytes in this stream.  

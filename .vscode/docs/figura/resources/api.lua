@@ -24,7 +24,7 @@
 ---==================================================================================================================---
 
 ---A container for functions involving Avatar resources.
----@*error Missing doc string.
+---
 ---@class ResourcesAPI: ResourcesAPI.*INTERNAL*
 local ResourcesAPI
 

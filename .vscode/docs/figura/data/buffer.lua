@@ -14,7 +14,7 @@ local Buffer
 ---===== METHODS =====---
 
 ---Clears this buffer.
----@*error Missing doc string.
+---
 function Buffer:clear() end
 
 ---Closes this buffer and marks it to be freed by the garbage collector.  
@@ -198,7 +198,7 @@ function Buffer:readUShortLE() end
 ---
 ---After writing, the current position shifts over one byte.  
 ---This allows sequential `:write()` calls to write more bytes.
----@*error Missing doc string.
+---
 ---@param value integer
 function Buffer:write(value) end
 

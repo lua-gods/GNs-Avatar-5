@@ -130,7 +130,7 @@ local function process()
 					if mp.loopCount == 0 or mp.currentTrack.loopStartTick <= cnote.tick then
 						if instruments[cnote.instrument] then
 							if cnote.volume > 0.01 then
-								mp.playNote(mp, instruments[cnote.instrument], mp.location, cnote.key,
+								mp.playNote(instruments[cnote.instrument], mp.location, cnote.key,
 									cnote.volume * mp.masterVolume, mp.attenuation)
 							end
 							if hasEvents then
@@ -202,8 +202,8 @@ end
 ---@field masterVolume number
 ---@field transposition number
 ---@field attenuation number
----@field NOTE_PLAYED Event
----@field TRACK_FINISHED Event
+---@field NOTE_PLAYED GN.Event
+---@field TRACK_FINISHED GN.Event
 ---@field currentTrack NBS.Track
 ---@field tick integer
 ---@field masterPitch number

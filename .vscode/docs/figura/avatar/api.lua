@@ -293,7 +293,7 @@ function AvatarAPI:getUUID() end
 function AvatarAPI:getVersion() end
 
 ---Gets the volume of this avatar on the viewing client as an integer from 0 to 100.
----@*error Missing doc string.
+---
 ---@return integer
 ---@nodiscard
 function AvatarAPI:getVolume() end

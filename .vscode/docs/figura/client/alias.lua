@@ -91,7 +91,7 @@
 ---| "post_effects"
 ---## `ClientAPI.registry`
 ---Contains all of the valid registry ids.
----@*error The registries enum does not contain the namespaces of registries.
+---@error The registries enum does not contain the namespaces of registries.
 ---| "registries"
 ---## `Event.Render.context`
 ---Contains all of the valid render contexts for the RENDER event.

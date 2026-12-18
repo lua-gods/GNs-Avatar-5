@@ -1,4 +1,4 @@
-Lua
+
 ---@meta
 do return end -- don't execute ever
 --- • Spiritual successor to GoofyPlugin
@@ -458,13 +458,13 @@ function SillyAPI:swapSlot(slotA, slotB) end
 ---@param filterDesc string
 ---@param allowMultiple boolean
 ---@return nil
-function SillyAPI:promptFile(callback, ..., filterDesc, allowMultiple) end
+function SillyAPI:promptFile(callback, filterDesc, allowMultiple) end
 
 --- Opens a native system file prompter.
 ---@param callback function
 ---@param filterDesc string
 ---@return nil
-function SillyAPI:promptFile(callback, ..., filterDesc) end
+function SillyAPI:promptFile(callback, filterDesc) end
 
 --- Opens a native system file prompter.
 ---@param callback function

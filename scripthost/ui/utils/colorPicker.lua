@@ -1,3 +1,4 @@
+---@diagnostic disable: redundant-parameter
 #host
 local GNcommon = require "lib.GNcommon"
 ---@diagnostic disable: return-type-mismatch
@@ -536,6 +537,11 @@ return (function(screen, GNUI)
 		end)
 	end)
 	
+	---comment
+	---@param r number|Vector3
+	---@param g number?
+	---@param b number?
+	---@param a number?
 	function CPW:setColor(r,g,b,a)
 		local color = GNcommon.color(r,g,b,a)
 		hsva = vectors.rgbToHSV(color.xyz):augmented(color.w)

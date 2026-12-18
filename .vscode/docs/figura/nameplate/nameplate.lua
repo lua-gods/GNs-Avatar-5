@@ -117,7 +117,7 @@ function EntityNameplate:getPos() end
 function EntityNameplate:getScale() end
 
 ---Gets if this nameplate's text has an outline.
----@*error Missing doc string.
+---
 ---@return boolean
 ---@nodiscard
 function EntityNameplate:hasOutline() end

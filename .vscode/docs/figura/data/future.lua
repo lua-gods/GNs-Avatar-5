@@ -32,7 +32,7 @@ function Future:getValue() end
 ---Gets if this Future has an error.
 ---|@return boolean
 ---|@nodiscard
----@*error This function is inaccessible.
+---@error This function is inaccessible.
 --function Future:hasError() end
 
 ---Gets if this Future has resolved.

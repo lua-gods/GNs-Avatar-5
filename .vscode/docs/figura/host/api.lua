@@ -169,7 +169,7 @@ function HostAPI:isAvatarUploaded() end
 function HostAPI:isChatOpen() end
 
 ---Gets if the chat is verified.
----@*error Missing doc string.
+---
 ---@return boolean
 ---@nodiscard
 function HostAPI:isChatVerified() end

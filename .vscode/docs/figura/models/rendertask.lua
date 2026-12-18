@@ -650,8 +650,8 @@ function SpriteTask:setSize(width, height) end
 ---
 ---Sets the texture this task uses to the given texture.  
 ---The dimensions of the given texture are used.
----@*error This overload is completely broken. Vector2 is ignored entirely by implementation.
----@*error A path cannot be given to this version of this function due to an error.
+---@error This overload is completely broken. Vector2 is ignored entirely by implementation.
+---@error A path cannot be given to this version of this function due to an error.
 ---@generic self
 ---@param self self
 ---@param texture? Texture
@@ -679,7 +679,7 @@ function SpriteTask:setTexture(texture, width, height) end
 ---If given a texture path, the dimensions of the texture must be given.
 ---
 ---The `_` parameter *must* have a value if `dimensions` is not `nil`.
----@*hidden This overload exists due to an error with the first overload.
+---@hidden This overload exists due to an error with the first overload.
 ---@generic self
 ---@param self self
 ---@param texture? Texture | string

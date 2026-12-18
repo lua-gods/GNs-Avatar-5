@@ -34,7 +34,7 @@ local JsonArray
 ---===== METHODS =====---
 
 ---Adds the given value to the end of this array.
----@*vmerror If `value` is `nil`.
+---@vmerror If `value` is `nil`.
 ---@param value any
 ---@return true
 function JsonArray:add(value) end
@@ -54,7 +54,7 @@ function JsonArray:indexOf(value) end
 
 ---Inserts the given value in the given index of this array.  
 ---Any values already at the given index and above it are shifted up to make space.
----@*vmerror If `value` is `nil`.
+---@vmerror If `value` is `nil`.
 ---@param index integer
 ---@param value any
 function JsonArray:insert(index, value) end
@@ -93,7 +93,7 @@ function JsonArray:get(index) end
 ---===== SETTERS =====---
 
 ---Puts the given value at the given index in this array.
----@*vmerror If `value` is `nil`.
+---@vmerror If `value` is `nil`.
 ---@param index integer
 ---@param value any
 function JsonArray:set(index, value) end
@@ -143,7 +143,7 @@ function JsonObject:get(key) end
 ---`nil` values cannot be used to remove a key. Use `:remove()` to remove a key instead.
 ---
 ---Returns the value that was previously associated with the given key or `nil` if no value was associated.
----@*vmerror If `value` is `nil`.
+---@vmerror If `value` is `nil`.
 ---@param key string
 ---@param value any
 ---@return any

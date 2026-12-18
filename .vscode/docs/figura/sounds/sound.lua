@@ -16,7 +16,7 @@ local Sound
 ---===== METHODS =====---
 
 ---Pauses the playback of this sound.
----@*error Paused sounds unpause whenever the game unpauses.
+---@error Paused sounds unpause whenever the game unpauses.
 ---@generic self
 ---@param self self
 ---@return self
@@ -99,7 +99,7 @@ function Sound:setLoop(state) end
 ---Sets the pitch of this sound.
 ---
 ---If `pitch` is `nil`, it will default to `0`.
----@*error Sounds with `0` or less pitch will run forever.
+---@error Sounds with `0` or less pitch will run forever.
 ---@generic self
 ---@param self self
 ---@param pitch? number
@@ -170,7 +170,7 @@ function Sound:loop(state) end
 ---Sets the pitch of this sound.
 ---
 ---If `pitch` is `nil`, it will default to `0`.
----@*error Sounds with `0` or less pitch will run forever.
+---@error Sounds with `0` or less pitch will run forever.
 ---@generic self
 ---@param self self
 ---@param pitch? number

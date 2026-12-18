@@ -377,7 +377,7 @@
 ---> A callback that is given the current tick delta and the trident that is being rendered.
 --->
 ---> Return `true` to completely hide the current trident.
----@*error Missing doc string.
+---
 ---@field TRIDENT_RENDER Event.TridentRender | Event.TridentRender.func
 ---This event runs every frame for every trident the avatar's owner has thrown.
 ---> ```lua
@@ -388,7 +388,7 @@
 ---> A callback that is given the current tick delta and the trident that is being rendered.
 --->
 ---> Return `true` to completely hide the current trident.
----@*error Missing doc string.
+---
 ---@field trident_render Event.TridentRender | Event.TridentRender.func
 ---This event runs twice every 4 ticks while an item is being used.
 ---> ```lua

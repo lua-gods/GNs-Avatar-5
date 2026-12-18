@@ -45,14 +45,14 @@ function FileAPI:mkdir(path) end
 function FileAPI:mkdirs(path) end
 
 ---Opens a new input stream for the file at the given path.
----@*vmerror If path is not file.
+---@vmerror If path is not file.
 ---@param path string
 ---@return InputStream
 ---@nodiscard
 function FileAPI:openReadStream(path) end
 
 ---Opens a new output stream for the file at the given path.
----@*vmerror If path is a directory.
+---@vmerror If path is a directory.
 ---@param path string
 ---@return OutputStream
 ---@nodiscard
@@ -61,7 +61,7 @@ function FileAPI:openWriteStream(path) end
 ---Reads the file at the given path as a string.
 ---
 ---If `encoding` is `nil`, it will default to `"utf8"`.
----@*vmerror If path is not file.
+---@vmerror If path is not file.
 ---@param path string
 ---@param encoding? Buffer.encoding
 ---@return string
@@ -71,7 +71,7 @@ function FileAPI:readString(path, encoding) end
 ---Writes the given string to the file at the given path.
 ---
 ---If `encoding` is `nil`, it will default to `"utf8"`.
----@*vmerror If path is a directory.
+---@vmerror If path is a directory.
 ---@param path string
 ---@param value string
 ---@param encoding? Buffer.encoding

@@ -237,7 +237,7 @@ function WorldAPI.getEntity(uuid) end
 ---Gets the highest position at the given horizontal coordinates using the given hightmap.
 ---
 ---If `heightmap` is `nil`, it will default to `"MOTION_BLOCKING"`.
----@*error It's impossible to use this version of this function.
+---@error It's impossible to use this version of this function.
 ---@param pos Vector2
 ---@param heightmap? WorldAPI.heightmap
 ---@return never
@@ -248,7 +248,7 @@ function WorldAPI.getHeight(pos, heightmap) end
 ---
 ---If `x` or `z` are `nil`, they will default to `0`.  
 ---If `heightmap` is `nil`, it will default to `"MOTION_BLOCKING"`.
----@*error Position is truncated instead of floored, causing the wrong column to be selected in negative coordinates.
+---@error Position is truncated instead of floored, causing the wrong column to be selected in negative coordinates.
 ---@param x? number
 ---@param z? number
 ---@param heightmap? WorldAPI.heightmap
@@ -259,8 +259,8 @@ function WorldAPI.getHeight(x, z, heightmap) end
 ---Gets the highest position at the given horizontal coordinates using the given hightmap.
 ---
 ---If `heightmap` is `nil`, it will default to `"MOTION_BLOCKING"`.
----@*error Position is truncated instead of floored, causing the wrong column to be selected in negative coordinates.
----@*hidden This overload exists due to an error with the first overload.
+---@error Position is truncated instead of floored, causing the wrong column to be selected in negative coordinates.
+---@hidden This overload exists due to an error with the first overload.
 ---@param pos Vector2
 ---@param _? number
 ---@param heightmap? WorldAPI.heightmap
@@ -421,7 +421,7 @@ function WorldAPI.getTimeOfDay(delta) end
 ---Gets if the given position is in a loaded chunk.
 ---
 ---If `pos` is `nil`, it will default to `⟨0, 0, 0⟩`.
----@*error Missing doc string.
+---
 ---@param pos? Vector3
 ---@return boolean
 ---@nodiscard
@@ -430,7 +430,7 @@ function WorldAPI.isChunkLoaded(pos) end
 ---Gets if the given position is in a loaded chunk.
 ---
 ---If `x`, `y`, or `z` are `nil`, they will default to `0`.
----@*error Missing doc string.
+---
 ---@param x? number
 ---@param y? number
 ---@param z? number

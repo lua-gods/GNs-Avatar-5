@@ -3,12 +3,11 @@
  / / __/  |/ /  Desc: contains all sorts of goodies that are generally useful
 / /_/ / /|  / Author: GNanimates | https://gnon.top | @gn68s
 \____/_/ |_/ License: MIT ]]
----@diagnostic disable: param-type-mismatch
+---@diagnostic disable: param-type-mismatch,redundant-parameter
 
 ---@class GNCommon
 local gnc = {}
 
----@alias Color string|Vector3|Vector4
 
 ---Parses a color from different formats into a Vector4.
 ---@overload fun(hex:string): Vector4

@@ -158,7 +158,7 @@ function ClientAPI.getEntityCount() end
 function ClientAPI.getEntityStatistics() end
 
 ---Gets the Figura Enum with the given name.
----@*error Missing doc string.
+---
 ---@param enum ClientAPI.enum
 ---@return string[]
 ---@nodiscard
