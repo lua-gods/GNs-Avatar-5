@@ -91,6 +91,16 @@ function SpringAPI.newVec3(responseSpeed, dampingCoeficient, initialResponseStre
 end
 
 
+
+---@param responseSpeed Vector4|number
+---@param dampingCoeficient Vector4|number
+---@param initialResponseStrength Vector4|number
+---@return GN.Spring<Vector4>
+function SpringAPI.newVec4(responseSpeed, dampingCoeficient, initialResponseStrength)
+	return SpringAPI.new(responseSpeed, dampingCoeficient, initialResponseStrength,vec(0,0,0,0))
+end
+
+
 ---@generic T
 ---@param self GN.Spring<T>
 ---@param delta number?
