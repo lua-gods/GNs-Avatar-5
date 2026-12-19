@@ -6,7 +6,7 @@ local myApp
 ---@param screen GNUI.Canvas
 ---@param GNUI GNUIAPI
 ---@param btn GNUI.Box
-myApp = Macro.new(function (events, screen, btn, GNUI)
+myApp = Macro.new(function (self, events, screen, btn, GNUI)
 end)
 
 return myApp

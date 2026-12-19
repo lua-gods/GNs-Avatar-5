@@ -65,6 +65,12 @@ local ENTRIES = {
 		path = "elementHider",
 		icon = ":eyes:",
 	},
+	{gap=true},
+	{
+		name = "Profiler",
+		path = "profiler",
+		icon = ":ping3:",
+	},
 --	{
 --		name = "Notepad [IMPLEMENT]",
 --		path = "colorize",
@@ -130,7 +136,7 @@ for index, entry in ipairs(ENTRIES) do
 			entry.macro:setActive(false, screen, GNUI, btn)
 		end)
 		
-		if false and entry.path == "info" then
+		if false and entry.path == "profiler" then -- used to trigger a tool immidaitely
 			local i = 0
 			local function e()
 				i = i + 1

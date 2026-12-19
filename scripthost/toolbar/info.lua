@@ -1,6 +1,8 @@
 local Macro = require("lib.GNMacros")
 local GNUI = require("libhost.GNUI.init")
 local Window = require("scripthost.ui.window")
+local HideUI = require("scripthost.hideUI")
+
 
 local SIZE = vec(300,200)
 local myMacro
@@ -10,7 +12,7 @@ local myMacro
 ---@param GNUI GNUIAPI
 ---@param btn GNUI.Box
 myMacro = Macro.new(function (self, events, screen, GNUI, btn)
-	
+	HideUI.CHAT.infoPanel = true
 	local win = Window.new(screen)
 	
 	win:parse{
@@ -115,6 +117,7 @@ myMacro = Macro.new(function (self, events, screen, GNUI, btn)
 	
 	events.ON_EXIT:register(function ()
 		win:free()
+		HideUI.CHAT.infoPanel = nil
 	end)
 end)
 

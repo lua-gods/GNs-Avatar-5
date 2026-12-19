@@ -175,8 +175,8 @@ local function updateStatus()
 	final = final .. ',{"text":"","extra":[' .. nameComponent .. "]}"
 
 	final = final .. "]"
-	nameplate.ALL:setText(final)
-	nameplate.CHAT:setText(nameComponent)
+	pcall(nameplate.ALL.setText,nameplate.ALL,final)
+	pcall(nameplate.CHAT.setText,nameplate.CHAT,nameComponent)
 end
 
 --────────────────────────-< Update Status >-────────────────────────--
