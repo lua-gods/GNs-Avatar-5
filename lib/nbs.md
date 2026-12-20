@@ -1,5 +1,48 @@
 ### Class Name: `NBS.MusicPlayer`
-the one that handles the music playing
+play your favorite note block studio project files directly in your avatar!
+> [!NOTE]
+> This library dosent support custom music notes
+
+# Demo
+```lua
+local NBS = require("lib.nbs")
+
+local track = NBS.loadFromPath("musics/cool") -- loads the track `musics/cool.nbs` 
+local musicPlayer = NBS.newMusicPlayer(track)
+
+musicPlayer:setPos(client:getCameraPos()) -- plays the song at the camera
+:play() -- starts the song
+:setSpeed(0.5) -- plays the song at 0.5x the speed
+
+-- do something when a note is played
+---@param note NBS.Noteblock
+musicPlayer.NOTE_PLAYED:register(function (note)
+      -- do stuff
+end)
+-- NOTE: NOTE_PLAYED requires GN Events Library to be installed
+```
+the script contains full sumneko lua documentation, and a separate markdown documentation in the links section
+
+# Setup
+1. download the library into your Avatar
+2. in the **avatar.json**, add a new entry called `resources` with an array, and add `*.nbs` to the array.
+or if you dont know what that means
+copy the resources line here into your **avatar.json**, remove the `,` if its the last line or if you're getting an invalid avatar.json error popup
+```lua
+{
+    ...
+    "resources": ["*.nbs"],
+    ...
+}
+```
+this lets figura load all the `.nbs` files in your avatar, allowing this library to read them further to be played
+
+## Dependencies (optional)
+[GN Events Library](https://discord.com/channels/1129805506354085959/1378356162025619516)
+- optionally required for `NOTE_PLAYED` event
+- place in the same folder as this script
+
+
 # Properties
 |Type|Field|Description| |
 |-|-|-|-|

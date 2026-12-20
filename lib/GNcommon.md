@@ -1,4 +1,6 @@
 ### Class Name: `GNCommon`
+contains common useful APIs thats used all over (future) GN libraries
+
 # Methods
 |Returns|Methods|
 |-|-|

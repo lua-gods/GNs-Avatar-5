@@ -11,6 +11,8 @@ Sync.define("name_prefix","${badges}:@gn::back::christmas_hat_emoji:",true)
 Sync.define("clr_from",vectors.hexToRGB("#d3fc7e"),true)
 Sync.define("clr_to",vectors.hexToRGB("#33984b"),true)
 
+local CLR_DEFAULT = vec(1,1,1)
+
 nameplate.ENTITY:setPos(0,0.3,0)
 
 local MOTD = ":flag_ph: he/him\n"
@@ -45,7 +47,7 @@ local function updateNameComponent()
 	for i = 1, #characters do
 		local w = i / nameLength
 		nameComponent[#nameComponent + 1] = {
-			color = "#" .. vectors.rgbToHex(math.lerp(CLR_FROM, CLR_TO, w)),
+			color = "#" .. vectors.rgbToHex(math.lerp(CLR_FROM or CLR_TO or CLR_DEFAULT, CLR_TO or CLR_FROM or CLR_DEFAULT, w)),
 			text = characters[i],
 		}
 	end

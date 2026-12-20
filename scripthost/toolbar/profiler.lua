@@ -2,7 +2,7 @@
 local Macro = require("lib.GNMacros")
 local Window = require("scripthost.ui.window")
 
-local WIN_SIZE = vec(492, 224)
+local WIN_SIZE = vec(492, 224*2)
 local UPDATE_RATE = 4
 local HEADER_H = 15
 local ROW_H = 13

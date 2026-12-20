@@ -1,6 +1,7 @@
+
 ### Class Name: `GN.Event`
 
-## Quick Example
+This library provides an event-driven interface exactly the same as Figura's internal events for convinience, but as instantiatable objects. Basically, This library acts as glue, as it makes it easy to connect libraries and scripts together. by being the communication layer
 ```lua
 -- create an event object
 local EXPLODE = Event.new()
@@ -11,7 +12,6 @@ end)
 -- call the event
 EXPLODE:invoke()
 ```
-
 
 # Methods
 |Returns|Methods|
