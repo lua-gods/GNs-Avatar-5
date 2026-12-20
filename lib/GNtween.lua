@@ -1,6 +1,6 @@
 ---@diagnostic disable: assign-type-mismatch
 --[[______   __
-  / ____/ | / / Name: GN TWEEN LIBRARY v2.0.0
+  / ____/ | / / Name: GN TWEEN LIBRARY v2.1.0
  / / __/  |/ /  Desc: A simple tween library
 / /_/ / /|  / Author: GNanimates | https://gnon.top | @gn68s
 \____/_/ |_/ License: Mozilla Public License Version 2.0 
@@ -9,7 +9,15 @@ Place required dependencies in the same folder as this script.
 - GN Easings > https://github.com/lua-gods/GNs-Avatar-5/blob/future/lib/GNEasings.lua
 ]]
 
-local Easings = require("./GNEasings")
+local Easings
+local ok, result = pcall(require,"./GNEasings")
+if ok then
+	Easings = result
+else
+	Easings = {
+		linear = function (t) return t end
+	}
+end
 
 
 local instances = {}
