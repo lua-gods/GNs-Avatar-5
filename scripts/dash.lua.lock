@@ -11,15 +11,6 @@ local timer = 0
 ---@type Sound[]
 local playingSounds = {}
 
----@param id Minecraft.soundID
----@param pitch number?
----@param volume number?
-local function sound(id,pitch,volume)
-	if player:isLoaded() then
-		playingSounds[#playingSounds+1] = sounds:playSound(id,player:getPos(),volume or 1,pitch or 1)
-	end
-end
-
 local colors = {
    vectors.hexToRGB("#d3fc7e"),
    vectors.hexToRGB("#99e65f"),

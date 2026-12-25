@@ -7,6 +7,8 @@ local ANIM_ATTACK = animations.player.swordAttack1:setBlendDuration(0.1)
 local ANIM_ATTACK_TWO = animations.player.swordAttack2:setBlendDuration(0.1)
 
 local SMEAR = models.player.VFX.Smear1
+local SWORD_BLADE = models.player.Base.Torso.Waist.Chest.SwordBack.SwordGlowBack.SwordBlade
+
 
 local alternate = false
 models.player.VFX:setVisible(true)

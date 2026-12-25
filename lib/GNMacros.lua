@@ -97,7 +97,7 @@ function Macros:setActive(active,...)
 				end
 			end
 			
-			if self.events.ON_EXIT then
+			if self and self.events and self.events.ON_EXIT then
 				self.events.ON_EXIT:invoke()
 			end
 			

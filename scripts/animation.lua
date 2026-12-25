@@ -17,6 +17,7 @@ local ATTACK_RIGHT = p.attackRight
 local SWIM_STAND = p.swimStand
 local SWIM_MOVE = p.swimMove
 local SWIMMING = p.swimming
+local WIND = p.wind
 
 local SLIDE = p.slide
 local JUMP1 = p.jump1
@@ -27,6 +28,7 @@ WALK:setBlendDuration(0.1, 0.3)
 JUMP1:speed(0):setBlendDuration(0.15)
 JUMP2:speed(0):setBlendDuration(0.15)
 SLIDE:setSpeed(0):setBlendDuration(0.5)
+WIND:play()
 
 local JUMP = GNanim.newGroup("ROUND_ROBIN", JUMP1, JUMP2)
 
@@ -66,6 +68,10 @@ events.TICK:register(function()
 	if host:isHost() then lvel = newVel
 	else lvel = math.lerp(lvel, newVel, 0.4)
 	end
+	local wind = (newVel:length() ^ 0.8) * 1
+	WIND
+	:setBlend(wind)
+	:setSpeed(wind)
 	
 	accel = lvel.xz:length() - llvel.xz:length()
 	local nowOnGround = player:isOnGround()
@@ -131,7 +137,7 @@ events.RENDER:register(function(delta, ctx, matrix)
 					SLIDE:setTime(((math.deg(math.atan2(-vel.x, vel.z))) / 360) % 1)
 				end
 			else
-				if Sync.isFlying then
+				if Sync.isFlying or Sync.falling then
 					set()
 				else
 					if player:isInWater() then

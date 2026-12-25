@@ -57,10 +57,13 @@ local syncInterface = {} --- proxy table interface
 local eventInterface = {} --- proxy table interface for events
 
 local definitions = {} ---@type table<string, GNSync.Definition>
-local idToName = {} ---@type string[]
+local definedNames = {} ---@type string[]
+local idToName = {} ---@type table<integer, string>
 local realData = {} ---@type table<string, any>
 local syncData = {} ---@type table<string, any>
 local syncEvents = {} ---@type table<string, GN.Event>
+local pendingSets = {} ---@type table<integer, any>
+local pendingClears = {} ---@type table<integer, boolean>
 
 local dirtySets = {} ---@type table<string, boolean>
 local dirtyClears = {} ---@type table<string, boolean>
@@ -146,8 +149,19 @@ local function estimateSize(value, seen)
 	return 16
 end
 
+---Deterministic 15-bit positive integer hash for a key name (fits in a 2-byte short).
+---@param name string
+---@return integer
+local function hashName(name)
+	local h = 5381
+	for i = 1, #name do
+		h = (h * 33 + string.byte(name, i)) % 2147483647
+	end
+	return (h % 32767) + 1
+end
+
 ---Defines a synced key with an optional default value and persistence flag.
----Must be called in the same order on both host and remote clients so IDs match.
+---Uses a deterministic hash ID derived from the key name, so definition order does not need to match.
 ---@param name string
 ---@param default any?
 ---@param persistent boolean?
@@ -157,8 +171,10 @@ local function define(name, default, persistent)
 	assert(not RESERVED_KEYS[name], "Cannot define reserved GNSync key: " .. name)
 	assert(not definitions[name], "GNSync key already defined: " .. name)
 
-	local id = #idToName + 1
+	local id = hashName(name)
+	assert(not idToName[id], "GNSync key hash collision between '" .. name .. "' and '" .. tostring(idToName[id]) .. "'")
 	idToName[id] = name
+	definedNames[#definedNames + 1] = name
 
 	local def = {
 		id = id,
@@ -176,7 +192,16 @@ local function define(name, default, persistent)
 		end
 	end
 
-	syncData[name] = default
+	local synced = default
+	if pendingSets[id] ~= nil then
+		synced = pendingSets[id]
+		pendingSets[id] = nil
+	elseif pendingClears[id] then
+		synced = nil
+		pendingClears[id] = nil
+	end
+
+	syncData[name] = synced
 	realData[name] = initial
 
 	if IS_HOST and initial ~= default then
@@ -195,11 +220,16 @@ end
 function pings.gnsync(sets, clears)
 	if sets then
 		for wireKey, value in pairs(sets) do
-			local name = fromWireKey(wireKey)
-			if syncData[name] ~= value then
-				syncData[name] = value
-				if USE_SYNC_DATA_ON_HOST or not IS_HOST then
-					getOrCreateEvent(name):invoke(value)
+			if type(wireKey) == "number" and not idToName[wireKey] then
+				pendingSets[wireKey] = value
+				pendingClears[wireKey] = nil
+			else
+				local name = fromWireKey(wireKey)
+				if syncData[name] ~= value then
+					syncData[name] = value
+					if USE_SYNC_DATA_ON_HOST or not IS_HOST then
+						getOrCreateEvent(name):invoke(value)
+					end
 				end
 			end
 		end
@@ -207,11 +237,17 @@ function pings.gnsync(sets, clears)
 
 	if clears then
 		for i = 1, #clears do
-			local name = fromWireKey(clears[i])
-			if syncData[name] ~= nil then
-				syncData[name] = nil
-				if USE_SYNC_DATA_ON_HOST or not IS_HOST then
-					getOrCreateEvent(name):invoke(nil)
+			local wireKey = clears[i]
+			if type(wireKey) == "number" and not idToName[wireKey] then
+				pendingClears[wireKey] = true
+				pendingSets[wireKey] = nil
+			else
+				local name = fromWireKey(wireKey)
+				if syncData[name] ~= nil then
+					syncData[name] = nil
+					if USE_SYNC_DATA_ON_HOST or not IS_HOST then
+						getOrCreateEvent(name):invoke(nil)
+					end
 				end
 			end
 		end
@@ -359,13 +395,13 @@ local function flushPassive()
 	local hasAny = false
 
 	-- 1. Sweep defined keys (including non-nil defaults cleared to nil)
-	local defCount = #idToName
+	local defCount = #definedNames
 	if defCount > 0 then
 		local checked = 0
 		while checked < defCount do
 			passiveDefIndex = (passiveDefIndex % defCount) + 1
 			checked = checked + 1
-			local name = idToName[passiveDefIndex]
+			local name = definedNames[passiveDefIndex]
 			local def = definitions[name]
 			local value = realData[name]
 			if value ~= def.default then
