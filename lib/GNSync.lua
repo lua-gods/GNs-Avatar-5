@@ -314,19 +314,32 @@ local availableSize = MAX_SIZE_PER_SEC
 local availableCalls = MAX_CALLS_PER_SEC
 local throttleTimer = 0
 local passiveTimer = PASSIVE_INTERVAL
+local totalSentBytes = 0
+local totalSentPings = 0
+local lastPingTime = 0
+local lastPingSize = 0
 
--- Passive cursor: first sweeps defined IDs (1..#idToName), then any dynamic keys in realData.
+-- Passive cursor: first sweeps defined IDs (1..#definedNames), then any dynamic keys in realData.
 local passiveDefIndex = 0
 local passiveDynKey = nil
+local debugHook
 
 ---@param sets table?
 ---@param clears table?
 ---@param usedSize integer
-local function dispatch(sets, clears, usedSize)
+---@param kind string?
+local function dispatch(sets, clears, usedSize, kind)
 	availableSize = math.max(0, availableSize - usedSize)
 	availableCalls = math.max(0, availableCalls - 1)
 	throttleTimer = GLOBAL_THROTTLE
 	passiveTimer = PASSIVE_INTERVAL
+	totalSentBytes = totalSentBytes + usedSize
+	totalSentPings = totalSentPings + 1
+	lastPingTime = client:getSystemTime()
+	lastPingSize = usedSize
+	if debugHook and debugHook.onPing then
+		debugHook.onPing(sets, clears, usedSize, kind or "dirty")
+	end
 	pings.gnsync(sets, clears)
 end
 
@@ -384,7 +397,7 @@ local function flushDirty()
 		dirtyClears[sentClearKeys[i]] = nil
 	end
 
-	dispatch(sets, clears, usedSize)
+	dispatch(sets, clears, usedSize, "dirty")
 	return true
 end
 
@@ -454,9 +467,81 @@ local function flushPassive()
 	end
 
 	if hasAny then
-		dispatch(sets, clears, usedSize)
+		dispatch(sets, clears, usedSize, "passive")
 	end
 end
+
+debugHook = {
+	definitions = definitions,
+	definedNames = definedNames,
+	idToName = idToName,
+	realData = realData,
+	syncData = syncData,
+	dirtySets = dirtySets,
+	dirtyClears = dirtyClears,
+	estimateSize = estimateSize,
+	toWireKey = toWireKey,
+	fromWireKey = fromWireKey,
+	pingOverhead = PING_OVERHEAD,
+	onPing = nil,
+	getStats = function()
+		return {
+			availSize = availableSize,
+			maxSize = MAX_SIZE_PER_SEC,
+			availCalls = availableCalls,
+			maxCalls = MAX_CALLS_PER_SEC,
+			throttle = throttleTimer,
+			maxThrottle = GLOBAL_THROTTLE,
+			passive = passiveTimer,
+			maxPassive = PASSIVE_INTERVAL,
+			sentBytes = totalSentBytes,
+			sentPings = totalSentPings,
+			lastPingTime = lastPingTime,
+			lastPingSize = lastPingSize,
+			useSyncOnHost = USE_SYNC_DATA_ON_HOST,
+		}
+	end,
+	setUseSyncOnHost = function(state)
+		local nextState = not not state
+		if USE_SYNC_DATA_ON_HOST == nextState then return end
+		USE_SYNC_DATA_ON_HOST = nextState
+		local seen = {}
+		for k in pairs(definitions) do seen[k] = true end
+		for k in pairs(realData) do seen[k] = true end
+		for k in pairs(syncData) do seen[k] = true end
+		for k in pairs(seen) do
+			if realData[k] ~= syncData[k] then
+				getOrCreateEvent(k):invoke(nextState and syncData[k] or realData[k])
+			end
+		end
+	end,
+	markDirty = function(target)
+		local function queueOne(k)
+			if realData[k] == nil then
+				dirtyClears[k] = true
+				dirtySets[k] = nil
+			else
+				dirtySets[k] = true
+				dirtyClears[k] = nil
+			end
+		end
+		if target ~= nil then
+			queueOne(tostring(target))
+			return
+		end
+		for _, k in ipairs(definedNames) do
+			if realData[k] ~= definitions[k].default then
+				queueOne(k)
+			end
+		end
+		for k in pairs(realData) do
+			if not definitions[k] then
+				queueOne(k)
+			end
+		end
+	end,
+}
+getmetatable(syncInterface)._debug = debugHook
 
 local lastTime = client:getSystemTime()
 events.WORLD_RENDER:register(function()

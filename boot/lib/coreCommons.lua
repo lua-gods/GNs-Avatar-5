@@ -11,15 +11,8 @@ if INSTANT_ASYNC_LOAD then
 		local errors = {}
 		for key, path in pairs(paths) do
 			if path then
-				local ok, result = pcall(require,path)
-				if ok then
-					errors[i] = {path=path}
-				else
-					errors[i] = {errored=true,path=path,msg=result}
-				end
-				if tick then
-					tick(path,ok)
-				end
+				
+				require(path)
 				i = i + 1
 			end
 			if finish then

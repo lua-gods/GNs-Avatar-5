@@ -38,10 +38,11 @@ function pings.THRUST(is)
 					for i = 1, 2, 1 do
 						local v = vectors
 							.vec3(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
-							:normalize() * math.random() * 0.2 + dir * math.random()
+							:normalize() * math.random() * 0.2 - dir * math.random() * 0.5
 						particles
 							:newParticle("minecraft:end_rod", pos)
 							:setVelocity(v)
+							:scale(1)
 							:color(colors[math.random(1, #colors)])
 					end
 					if host:isHost() then

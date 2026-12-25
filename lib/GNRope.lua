@@ -1,0 +1,418 @@
+--[[______   __
+  / ____/ | / / Name: GN ROPE PHYSICS LIBRARY v1.2.0
+ / / __/  |/ /  Desc: high-damping Verlet rope/spring-bone physics with twist-free ZYX rotation & constraints
+/ /_/ / /|  / Author: GNanimates | https://gnon.top | @gn68s
+\____/_/ |_/ License: Mozilla Public License Version 2.0 ]]
+
+---@class GNRope.JointLimit
+---@field minX number? Minimum X angle in degrees (-X = backward/+Z, +X = forward/-Z)
+---@field maxX number? Maximum X angle in degrees
+---@field minZ number? Minimum Z angle in degrees (-Z = -X, +Z = +X)
+---@field maxZ number? Maximum Z angle in degrees
+
+---@class GNRope.Config
+---@field drag number? Per-tick velocity damping in [0, 1] (default: 0.34)
+---@field gravity number|Vector3? Downward gravity in blocks/s^2 or custom world force vector (default: 14.0)
+---@field stiffness number|number[]? Rest-pose spring factor per joint in [0, 1] (default: 0.2)
+---@field tipLength number? Length of the last bone segment in Blockbench units (default: 8)
+---@field axis Vector3? Optional local bone axis override (auto-detected from child pivot or downward rest orientation)
+---@field teleportDist number? Snap-to-rest threshold in blocks per tick (default: 3.0)
+---@field limits table<integer, GNRope.JointLimit>? Per-joint X/Z rotation limits in degrees
+---@field enabled boolean? Whether simulation starts active (default: true)
+
+---@class GNRope.Chain
+---@field ref ModelPart
+---@field parts ModelPart[]
+---@field lengths number[]
+---@field boneAxes Vector3[]
+---@field restRots Vector3[]
+---@field restMats Matrix3[]
+---@field restDirs Vector3[]
+---@field stiffness number[]
+---@field limits table<integer, GNRope.JointLimit>
+---@field drag number
+---@field gravity Vector3
+---@field teleportDist number
+---@field enabled boolean
+---@field curr Vector3[]
+---@field prev Vector3[]
+---@field renderPrev Vector3[]
+---@field lastRz number[]
+---@field initialized boolean
+local Chain = {}
+Chain.__index = Chain
+
+local GNRope = {}
+
+local DT2 = (1 / 20) ^ 2
+local DOWN = vec(0, -1, 0)
+local UP = vec(0, 1, 0)
+local refCounter = 0
+
+---@type GNRope.Chain[]
+local activeChains = {}
+
+--────────────────────────-< Matrix3 & ZYX Math >-────────────────────────--
+
+---Decomposes a Figura Matrix3 into ZYX Euler angles (degrees).
+---@param m Matrix3
+---@return number rx, number ry, number rz
+local function zyxFromMat(m)
+	local ry = math.asin(math.clamp(-m.v31, -1, 1))
+	local rx, rz
+	if math.abs(math.cos(ry)) > 1e-6 then
+		rx = math.atan2(m.v32, m.v33)
+		rz = math.atan2(m.v21, m.v11)
+	else
+		rx = math.atan2(-m.v23, m.v22)
+		rz = 0
+	end
+	return math.deg(rx), math.deg(ry), math.deg(rz)
+end
+
+---Builds the shortest-arc (twist-free) Matrix3 rotating unit vector `a` to unit vector `b`.
+---@param a Vector3
+---@param b Vector3
+---@return Matrix3
+local function shortestArcMat(a, b)
+	local dot = math.clamp(a:dot(b), -1, 1)
+	local c = a:crossed(b)
+	local s = c:length()
+	if s < 1e-7 then
+		if dot > 0 then return matrices.mat3() end
+		local u = a:crossed(math.abs(a.x) < 0.9 and vec(1, 0, 0) or vec(0, 1, 0)):normalized()
+		local ux, uy, uz = u.x, u.y, u.z
+		return matrices.mat3(
+			vec(2 * ux * ux - 1, 2 * uy * ux,     2 * uz * ux),
+			vec(2 * ux * uy,     2 * uy * uy - 1, 2 * uz * uy),
+			vec(2 * ux * uz,     2 * uy * uz,     2 * uz * uz - 1)
+		)
+	end
+	local ux, uy, uz = c.x / s, c.y / s, c.z / s
+	local omc = 1 - dot
+	return matrices.mat3(
+		vec(dot + ux * ux * omc,  uy * ux * omc + uz * s, uz * ux * omc - uy * s),
+		vec(ux * uy * omc - uz * s, dot + uy * uy * omc,  uz * uy * omc + ux * s),
+		vec(ux * uz * omc + uy * s, uy * uz * omc - ux * s, dot + uz * uz * omc)
+	)
+end
+
+---Converts a parent-space unit direction (relative to -Y) to (rx, rz) degrees with ry = 0.
+---@param d Vector3
+---@param fallbackRz number?
+---@return number rx, number rz
+local function dirToXZ(d, fallbackRz)
+	local horiz = math.sqrt(d.x * d.x + d.y * d.y)
+	local rx = math.deg(math.atan2(-d.z, horiz))
+	local rz = horiz > 1e-4 and math.deg(math.atan2(d.x, -d.y)) or (fallbackRz or 0)
+	return rx, rz
+end
+
+---@param mat Matrix4
+---@return boolean
+local function isValidMatrix(mat)
+	local d = mat:det()
+	return d == d and math.abs(d) > 1e-10
+end
+
+---Clamps a parent-space direction against a joint's X/Z limits.
+---@param localDir Vector3
+---@param lim GNRope.JointLimit?
+---@param fallbackRz number?
+---@return Vector3 dir, boolean clamped, number rz
+local function constrainDir(localDir, lim, fallbackRz)
+	local rx, rz = dirToXZ(localDir, fallbackRz)
+	if not lim then return localDir, false, rz end
+	local orx, orz = rx, rz
+	if lim.minX and rx < lim.minX then rx = lim.minX end
+	if lim.maxX and rx > lim.maxX then rx = lim.maxX end
+	if lim.minZ and rz < lim.minZ then rz = lim.minZ end
+	if lim.maxZ and rz > lim.maxZ then rz = lim.maxZ end
+	if rx ~= orx or rz ~= orz then
+		return (matrices.mat3():rotate(rx, 0, rz) * DOWN):normalized(), true, rz
+	end
+	return localDir, false, rz
+end
+
+---Solves a single joint's constrained target direction and final Matrix3.
+---@param chain GNRope.Chain
+---@param i integer
+---@param worldDir Vector3
+---@param invRef Matrix4
+---@param accMat Matrix3
+---@return Vector3 targetDir, Matrix3 finalMat, boolean clamped, number rz
+local function solveJoint(chain, i, worldDir, invRef, accMat)
+	local refDir = invRef:applyDir(worldDir):normalized()
+	local localDir = (accMat:transposed() * refDir):normalized()
+	local targetDir, clamped, rz = constrainDir(localDir, chain.limits[i], chain.lastRz[i])
+	local finalMat = shortestArcMat(chain.restDirs[i], targetDir) * chain.restMats[i]
+	return targetDir, finalMat, clamped, rz
+end
+
+--────────────────────────-< Chain Methods >-────────────────────────--
+
+---Resets all rope nodes back to the bone chain's rest pose in world space.
+---@return GNRope.Chain
+function Chain:reset()
+	local refMat = self.ref:partToWorldMatrix()
+	if not isValidMatrix(refMat) then
+		self.initialized = false
+		return self
+	end
+
+	local anchor = refMat:apply()
+	self.curr[1] = anchor:copy()
+	self.prev[1] = anchor:copy()
+	self.renderPrev[1] = anchor:copy()
+
+	local accMat = matrices.mat3()
+	for i = 1, #self.parts do
+		accMat = accMat * self.restMats[i]
+		local worldDir = refMat:applyDir(accMat * self.boneAxes[i]):normalized()
+		local nextPos = self.curr[i] + worldDir * self.lengths[i]
+		self.curr[i + 1] = nextPos
+		self.prev[i + 1] = nextPos:copy()
+		self.renderPrev[i + 1] = nextPos:copy()
+		local _, rz = dirToXZ(self.restDirs[i], 0)
+		self.lastRz[i] = rz
+	end
+
+	self.initialized = true
+	return self
+end
+
+---Enables or disables simulation & rendering (restores Blockbench rest pose when disabled).
+---@param enabled boolean
+---@return GNRope.Chain
+function Chain:setEnabled(enabled)
+	enabled = not not enabled
+	if self.enabled == enabled then return self end
+	self.enabled = enabled
+	if not enabled then
+		for i = 1, #self.parts do
+			self.parts[i]:setRot(self.restRots[i])
+		end
+	else
+		self.initialized = false
+	end
+	return self
+end
+
+---Removes this chain from the update loop, restores rest rotations, and cleans up the reference part.
+function Chain:free()
+	self:setEnabled(false)
+	if self.ref then
+		self.ref:remove()
+		self.ref = nil
+	end
+	for i = #activeChains, 1, -1 do
+		if activeChains[i] == self then
+			table.remove(activeChains, i)
+			break
+		end
+	end
+end
+
+---Advances one fixed tick of high-damping Verlet rope physics.
+function Chain:step()
+	if not self.enabled or not self.ref then return end
+
+	local refMat = self.ref:partToWorldMatrix()
+	if not isValidMatrix(refMat) then return end
+	local invRef = refMat:inverted()
+	local anchor = refMat:apply()
+
+	if not self.initialized or (anchor - self.curr[1]):length() > self.teleportDist then
+		self:reset()
+		return
+	end
+
+	self.renderPrev[1] = self.curr[1]
+	self.prev[1] = self.curr[1]
+	self.curr[1] = anchor
+
+	local damp = 1 - self.drag
+	local gravStep = self.gravity * DT2
+	local count = #self.parts
+
+	-- 1. Verlet integration + gravity + rest-pose spring-back
+	for i = 1, count do
+		local idx = i + 1
+		local c = self.curr[idx]
+		local vel = (c - self.prev[idx]) * damp
+		self.renderPrev[idx] = c
+		self.prev[idx] = c
+		c = c + vel + gravStep
+
+		local restWorldDir
+		if i == 1 then
+			restWorldDir = refMat:applyDir(self.restDirs[1]):normalized()
+		else
+			local parentSeg = self.curr[i] - self.curr[i - 1]
+			restWorldDir = parentSeg:lengthSquared() > 1e-8
+				and parentSeg:normalized()
+				or refMat:applyDir(self.restDirs[1]):normalized()
+		end
+		self.curr[idx] = math.lerp(c, self.curr[i] + restWorldDir * self.lengths[i], self.stiffness[i])
+	end
+
+	-- 2. Distance & physics-space angular constraints
+	local accMat = matrices.mat3()
+	for i = 1, count do
+		local a = self.curr[i]
+		local diff = self.curr[i + 1] - a
+		local len = diff:length()
+		local worldDir = len > 1e-6 and (diff / len) or refMat:applyDir(self.restDirs[1]):normalized()
+
+		local targetDir, finalMat, clamped = solveJoint(self, i, worldDir, invRef, accMat)
+		if clamped then
+			worldDir = refMat:applyDir(accMat * targetDir):normalized()
+			local projected = a + worldDir * self.lengths[i]
+			self.curr[i + 1] = projected
+			self.prev[i + 1] = projected
+		else
+			self.curr[i + 1] = a + worldDir * self.lengths[i]
+		end
+		accMat = accMat * finalMat
+	end
+end
+
+---Applies interpolated rope positions to the ModelPart chain as twist-free ZYX rotations.
+---@param delta number
+function Chain:apply(delta)
+	if not self.enabled or not self.initialized or not self.ref then return end
+
+	local refMat = self.ref:partToWorldMatrix()
+	if not isValidMatrix(refMat) then return end
+	local invRef = refMat:inverted()
+
+	local interp = {}
+	for i = 1, #self.curr do
+		interp[i] = math.lerp(self.renderPrev[i], self.curr[i], delta)
+	end
+
+	local accMat = matrices.mat3()
+	for i = 1, #self.parts do
+		local worldSeg = interp[i + 1] - interp[i]
+		if worldSeg:lengthSquared() > 1e-8 then
+			local _, finalMat, _, rz = solveJoint(self, i, worldSeg:normalized(), invRef, accMat)
+			self.lastRz[i] = rz
+			self.parts[i]:setRot(zyxFromMat(finalMat))
+			accMat = accMat * finalMat
+		end
+	end
+end
+
+--────────────────────────-< Public API & Loop >-────────────────────────--
+
+---Gathers a bone chain from `root` following `name`, `name2`, `name3`, ...
+---@param root ModelPart
+---@return ModelPart[]
+function GNRope.getModelChain(root)
+	assert(root, "GNRope.getModelChain requires a root ModelPart")
+	local chain = { root }
+	local name = root:getName()
+	local curr = root
+	local i = 2
+	while true do
+		local nextPart = curr[name .. i]
+		if not nextPart then break end
+		chain[i] = nextPart
+		curr = nextPart
+		i = i + 1
+	end
+	return chain
+end
+
+---Creates and registers a new twist-free Verlet rope chain.
+---If given a single ModelPart, automatically chains `name`, `name2`, `name3`, ...
+---@param parts ModelPart|ModelPart[]
+---@param cfg GNRope.Config?
+---@return GNRope.Chain
+function GNRope.new(parts, cfg)
+	if type(parts) ~= "table" then
+		parts = GNRope.getModelChain(parts)
+	end
+	cfg = cfg or {}
+	local n = #parts
+	assert(n >= 1, "GNRope.new requires at least one ModelPart")
+
+	local root = parts[1]
+	local parent = root:getParent()
+	assert(parent, "GNRope.new: root ModelPart must have a parent")
+
+	refCounter = refCounter + 1
+	local ref = parent:newPart("GNRope_ref_" .. refCounter)
+	ref:setPivot(root:getPivot())
+
+	local lengths, boneAxes, restRots, restMats, restDirs, stiffness = {}, {}, {}, {}, {}, {}
+	local customAxis = cfg.axis and cfg.axis:normalized() or nil
+	local cfgStiff = cfg.stiffness
+
+	for i = 1, n do
+		local p = parts[i]
+		local origRot = p:getRot()
+		local rMat = matrices.mat3():rotate(origRot.x, origRot.y, origRot.z)
+		restRots[i] = origRot:copy()
+		restMats[i] = rMat
+
+		local axis
+		if customAxis then
+			axis = customAxis
+		elseif i < n then
+			local delta = parts[i + 1]:getPivot() - p:getPivot()
+			axis = delta:lengthSquared() > 1e-6 and delta:normalized() or DOWN
+		elseif i > 1 then
+			axis = boneAxes[i - 1]
+		else
+			axis = (rMat * DOWN).y > 0 and UP or DOWN
+		end
+
+		boneAxes[i] = axis
+		restDirs[i] = (rMat * axis):normalized()
+		lengths[i] = (i < n and (parts[i + 1]:getPivot() - p:getPivot()):length() or (cfg.tipLength or 8)) / 16
+		stiffness[i] = type(cfgStiff) == "table" and (cfgStiff[i] or cfgStiff[#cfgStiff] or 0.16)
+			or (type(cfgStiff) == "number" and cfgStiff or 0.2)
+	end
+
+	local g = cfg.gravity
+	local chain = setmetatable({
+		ref = ref,
+		parts = parts,
+		lengths = lengths,
+		boneAxes = boneAxes,
+		restRots = restRots,
+		restMats = restMats,
+		restDirs = restDirs,
+		stiffness = stiffness,
+		limits = cfg.limits or {},
+		drag = math.clamp(cfg.drag or 0.34, 0, 1),
+		gravity = type(g) == "Vector3" and g:copy() or vec(0, -(type(g) == "number" and g or 14.0), 0),
+		teleportDist = cfg.teleportDist or 3.0,
+		enabled = cfg.enabled ~= false,
+		curr = {},
+		prev = {},
+		renderPrev = {},
+		lastRz = {},
+		initialized = false,
+	}, Chain)
+
+	activeChains[#activeChains + 1] = chain
+	return chain
+end
+
+events.TICK:register(function()
+	if not player:isLoaded() then return end
+	for i = 1, #activeChains do
+		activeChains[i]:step()
+	end
+end)
+
+events.RENDER:register(function(delta, ctx)
+	if ctx ~= "RENDER" and ctx ~= "FIRST_PERSON" then return end
+	for i = 1, #activeChains do
+		activeChains[i]:apply(delta)
+	end
+end)
+
+return GNRope

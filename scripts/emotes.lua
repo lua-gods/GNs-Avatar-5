@@ -6,6 +6,7 @@ local api = {}
 
 local anims = animations["models.player"]
 local EMOTES = {
+	anims.chill,
 	anims.california,
 	anims.billy,
 	anims.DestroyMe,

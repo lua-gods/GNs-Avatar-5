@@ -71,6 +71,16 @@ local ENTRIES = {
 		path = "profiler",
 		icon = ":ping3:",
 	},
+	{
+		name = "GNSync Inspector",
+		path = "syncInspector",
+		icon = ":globe:",
+	},
+	{
+		name = "World / Entity Inspector",
+		path = "worldInspector",
+		icon = ":mag_left:",
+	},
 --	{
 --		name = "Notepad [IMPLEMENT]",
 --		path = "colorize",
