@@ -27,6 +27,14 @@ local EMOTES = {
 	anims.Danceclubpenguin,
 	anims.DanceKazotskykick,
 	anims.DanceKazotskykick2,
+	anims.sitEmote,
+	anims.sitShame,
+	anims.sitCorner,
+	anims.sitCorner2,
+	anims.sitCorner3,
+	anims.sitIndian,
+	anims.sitChairRelazed,
+	anims.sit,
 }
 
 local LOOKUP_EMOTES = {}
