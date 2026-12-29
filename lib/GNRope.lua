@@ -4,6 +4,7 @@
 / /_/ / /|  / Author: GNanimates | https://gnon.top | @gn68s
 \____/_/ |_/ License: Mozilla Public License Version 2.0 ]]
 
+
 ---@class GNRope.JointLimit
 ---@field minX number? Minimum X angle in degrees (-X = backward/+Z, +X = forward/-Z)
 ---@field maxX number? Maximum X angle in degrees
@@ -39,11 +40,17 @@
 ---@field renderPrev Vector3[]
 ---@field lastRz number[]
 ---@field initialized boolean
+---@field debugLines table?
+---@field lastClamped boolean[]?
+---@field lastRestDirs Vector3[]?
+---@field lastVel Vector3[]?
+---@field lastAccMats Matrix3[]?
 local Chain = {}
 Chain.__index = Chain
 
 local GNRope = {}
 
+local GNLine ---@type GN.WorldLine
 local DT2 = (1 / 20) ^ 2
 local DOWN = vec(0, -1, 0)
 local UP = vec(0, 1, 0)
@@ -52,6 +59,7 @@ local refCounter = 0
 ---@type GNRope.Chain[]
 local activeChains = {}
 
+local DEBUG_MODE = false
 --────────────────────────-< Matrix3 & ZYX Math >-────────────────────────--
 
 ---Decomposes a Figura Matrix3 into ZYX Euler angles (degrees).
@@ -149,6 +157,96 @@ local function solveJoint(chain, i, worldDir, invRef, accMat)
 	return targetDir, finalMat, clamped, rz
 end
 
+--────────────────────────-< Debug Helpers >-────────────────────────--
+
+---@param chain GNRope.Chain
+local function freeDebugLines(chain)
+	local dbg = chain.debugLines
+	if not dbg then return end
+	for _, group in pairs(dbg) do
+		if type(group) == "table" then
+			for _, item in pairs(group) do
+				if type(item) == "table" and not item.free then
+					for _, sub in pairs(item) do sub:free() end
+				else
+					item:free()
+				end
+			end
+		end
+	end
+	chain.debugLines = nil
+end
+
+---@param chain GNRope.Chain
+---@param visible boolean
+local function setDebugVisible(chain, visible)
+	local dbg = chain.debugLines
+	if not dbg then return end
+	for _, group in pairs(dbg) do
+		if type(group) == "table" then
+			for _, item in pairs(group) do
+				if type(item) == "table" and not item.setVisible then
+					for _, sub in pairs(item) do sub:setVisible(visible) end
+				else
+					item:setVisible(visible)
+				end
+			end
+		end
+	end
+end
+
+---@param r number
+---@param g number
+---@param b number
+---@param w number
+---@param opacity number?
+---@return GN.WorldLine
+local function makeDebugLine(r, g, b, w, opacity)
+	local l = GNLine.new()
+		:setAB(0, 0, 0, 0, 0, 0)
+		:setDepth(-0.5)
+		:setColor(r, g, b)
+		:setWidth(w)
+	if opacity then l:setOpacity(opacity) end
+	return l
+end
+
+---@param chain GNRope.Chain
+local function initDebugLines(chain)
+	freeDebugLines(chain)
+	local dbg = {
+		segs = {},
+		rests = {},
+		vels = {},
+		parts = {},
+		limits = {},
+		refAxes = {
+			makeDebugLine(1, 0.2, 0.2, 0.012),
+			makeDebugLine(0.2, 1, 0.2, 0.012),
+			makeDebugLine(0.2, 0.4, 1, 0.012),
+		},
+	}
+	for i = 1, #chain.parts do
+		dbg.segs[i] = makeDebugLine(0, 0.4, 1, 0.02)
+		dbg.rests[i] = makeDebugLine(0.7, 1, 0.2, 0.008, 0.65)
+		dbg.vels[i] = makeDebugLine(0.2, 0.9, 1, 0.008)
+		dbg.parts[i] = makeDebugLine(1, 1, 1, 0.008, 0.75)
+		if chain.limits[i] then
+			dbg.limits[i] = {
+				makeDebugLine(0.9, 0.2, 0.9, 0.007, 0.65),
+				makeDebugLine(0.9, 0.2, 0.9, 0.007, 0.65),
+				makeDebugLine(0.9, 0.2, 0.9, 0.007, 0.65),
+				makeDebugLine(0.9, 0.2, 0.9, 0.007, 0.65),
+			}
+		end
+	end
+	chain.debugLines = dbg
+	chain.lastClamped = {}
+	chain.lastRestDirs = {}
+	chain.lastVel = {}
+	chain.lastAccMats = {}
+end
+
 --────────────────────────-< Chain Methods >-────────────────────────--
 
 ---Resets all rope nodes back to the bone chain's rest pose in world space.
@@ -177,6 +275,10 @@ function Chain:reset()
 		self.lastRz[i] = rz
 	end
 
+	if DEBUG_MODE then
+		initDebugLines(self)
+	end
+	
 	self.initialized = true
 	return self
 end
@@ -192,8 +294,10 @@ function Chain:setEnabled(enabled)
 		for i = 1, #self.parts do
 			self.parts[i]:setRot(self.restRots[i])
 		end
+		setDebugVisible(self, false)
 	else
 		self.initialized = false
+		setDebugVisible(self, true)
 	end
 	return self
 end
@@ -201,6 +305,7 @@ end
 ---Removes this chain from the update loop, restores rest rotations, and cleans up the reference part.
 function Chain:free()
 	self:setEnabled(false)
+	freeDebugLines(self)
 	if self.ref then
 		self.ref:remove()
 		self.ref = nil
@@ -254,6 +359,10 @@ function Chain:step()
 				or refMat:applyDir(self.restDirs[1]):normalized()
 		end
 		self.curr[idx] = math.lerp(c, self.curr[i] + restWorldDir * self.lengths[i], self.stiffness[i])
+		if DEBUG_MODE and self.debugLines then
+			self.lastVel[i] = vel
+			self.lastRestDirs[i] = restWorldDir
+		end
 	end
 
 	-- 2. Distance & physics-space angular constraints
@@ -264,7 +373,14 @@ function Chain:step()
 		local len = diff:length()
 		local worldDir = len > 1e-6 and (diff / len) or refMat:applyDir(self.restDirs[1]):normalized()
 
+		if DEBUG_MODE and self.debugLines then
+			self.lastAccMats[i] = accMat:copy()
+		end
+
 		local targetDir, finalMat, clamped = solveJoint(self, i, worldDir, invRef, accMat)
+		if DEBUG_MODE and self.debugLines then
+			self.lastClamped[i] = clamped
+		end
 		if clamped then
 			worldDir = refMat:applyDir(accMat * targetDir):normalized()
 			local projected = a + worldDir * self.lengths[i]
@@ -305,6 +421,84 @@ end
 
 --────────────────────────-< Public API & Loop >-────────────────────────--
 
+---Enables world-space debug rendering for all active GNRope chains.
+function GNRopeDebug()
+	if DEBUG_MODE then return end
+	DEBUG_MODE = true
+	
+	GNLine = require("./GNLine") ---@type GN.WorldLine
+	events.WORLD_RENDER:register(function (dt)
+		for _, chain in ipairs(activeChains) do
+			if chain.enabled and chain.initialized and chain.ref then
+				if not chain.debugLines then
+					initDebugLines(chain)
+				end
+				local dbg = chain.debugLines
+				local refMat = chain.ref:partToWorldMatrix()
+				local validRef = isValidMatrix(refMat)
+
+				if validRef then
+					local origin = refMat:apply()
+					dbg.refAxes[1]:setA(origin):setB(origin + refMat:applyDir(vec(2, 0, 0)))
+					dbg.refAxes[2]:setA(origin):setB(origin + refMat:applyDir(vec(0, 2, 0)))
+					dbg.refAxes[3]:setA(origin):setB(origin + refMat:applyDir(vec(0, 0, 2)))
+				end
+
+				for i = 1, #chain.parts do
+					local a = math.lerp(chain.renderPrev[i], chain.curr[i], dt)
+					local b = math.lerp(chain.renderPrev[i + 1], chain.curr[i + 1], dt)
+
+					local seg = dbg.segs[i]
+					seg:setA(a):setB(b)
+					if chain.lastClamped[i] then
+						seg:setColor(1, 0.25, 0.1)
+					else
+						seg:setColor(0, 0.4, 1)
+					end
+
+					local restDir = chain.lastRestDirs[i]
+					if restDir then
+						local rayLen = math.min(0.25, chain.lengths[i] * 0.6)
+						dbg.rests[i]:setA(a):setB(a + restDir * rayLen)
+					end
+
+					local vel = chain.lastVel[i]
+					if vel then
+						dbg.vels[i]:setA(b):setB(b + vel * 4)
+					end
+
+					local partMat = chain.parts[i]:partToWorldMatrix()
+					if isValidMatrix(partMat) then
+						dbg.parts[i]:setA(partMat:apply()):setB(a)
+					end
+
+					local limLines = dbg.limits[i]
+					local lim = chain.limits[i]
+					local accMat = chain.lastAccMats[i]
+					if limLines and lim and accMat and validRef then
+						local rayLen = math.min(0.25, chain.lengths[i] * 0.75)
+						local minX, maxX = lim.minX or 0, lim.maxX or 0
+						local minZ, maxZ = lim.minZ or 0, lim.maxZ or 0
+						local corners = {
+							{ minX, minZ },
+							{ maxX, minZ },
+							{ maxX, maxZ },
+							{ minX, maxZ },
+						}
+						for k = 1, 4 do
+							local c = corners[k]
+							local dir = refMat:applyDir(accMat * (matrices.mat3():rotate(c[1], 0, c[2]) * DOWN)):normalized()
+							limLines[k]:setA(a):setB(a + dir * rayLen)
+						end
+					end
+				end
+			end
+		end
+	end)
+end
+
+
+
 ---Gathers a bone chain from `root` following `name`, `name2`, `name3`, ...
 ---@param root ModelPart
 ---@return ModelPart[]
@@ -337,6 +531,14 @@ function GNRope.new(parts, cfg)
 	local n = #parts
 	assert(n >= 1, "GNRope.new requires at least one ModelPart")
 
+	-- if the last part is just an empty group, use it as the tip
+	if #parts[#parts]:getChildren() == 0 then
+		n = n - 1
+		local tipPart = parts[#parts]
+		parts[#parts] = nil
+		cfg.tipLength = (tipPart:getPivot()-parts[#parts]:getPivot()):length()
+	end
+	
 	local root = parts[1]
 	local parent = root:getParent()
 	assert(parent, "GNRope.new: root ModelPart must have a parent")
