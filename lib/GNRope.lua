@@ -18,7 +18,7 @@
 ---@field tipLength number? Length of the last bone segment in Blockbench units (default: 8)
 ---@field axis Vector3? Optional local bone axis override (auto-detected from child pivot or downward rest orientation)
 ---@field teleportDist number? Snap-to-rest threshold in blocks per tick (default: 3.0)
----@field limits table<integer, GNRope.JointLimit>? Per-joint X/Z rotation limits in degrees
+---@field limits (GNRope.JointLimit|table<integer, GNRope.JointLimit>)? Per-joint or shared X/Z rotation limits in degrees
 ---@field enabled boolean? Whether simulation starts active (default: true)
 
 ---@class GNRope.Chain
@@ -28,6 +28,7 @@
 ---@field boneAxes Vector3[]
 ---@field restRots Vector3[]
 ---@field restMats Matrix3[]
+---@field baseMats Matrix3[]
 ---@field restDirs Vector3[]
 ---@field stiffness number[]
 ---@field limits table<integer, GNRope.JointLimit>
@@ -152,7 +153,10 @@ end
 local function solveJoint(chain, i, worldDir, invRef, accMat)
 	local refDir = invRef:applyDir(worldDir):normalized()
 	local localDir = (accMat:transposed() * refDir):normalized()
-	local targetDir, clamped, rz = constrainDir(localDir, chain.limits[i], chain.lastRz[i])
+	local baseMat = chain.baseMats[i]
+	local restDir = (baseMat:transposed() * localDir):normalized()
+	local clampedRestDir, clamped, rz = constrainDir(restDir, chain.limits[i], chain.lastRz[i])
+	local targetDir = clamped and (baseMat * clampedRestDir):normalized() or localDir
 	local finalMat = shortestArcMat(chain.restDirs[i], targetDir) * chain.restMats[i]
 	return targetDir, finalMat, clamped, rz
 end
@@ -271,8 +275,7 @@ function Chain:reset()
 		self.curr[i + 1] = nextPos
 		self.prev[i + 1] = nextPos:copy()
 		self.renderPrev[i + 1] = nextPos:copy()
-		local _, rz = dirToXZ(self.restDirs[i], 0)
-		self.lastRz[i] = rz
+		self.lastRz[i] = 0
 	end
 
 	if DEBUG_MODE then
@@ -487,7 +490,7 @@ function GNRopeDebug()
 						}
 						for k = 1, 4 do
 							local c = corners[k]
-							local dir = refMat:applyDir(accMat * (matrices.mat3():rotate(c[1], 0, c[2]) * DOWN)):normalized()
+							local dir = refMat:applyDir(accMat * chain.baseMats[i] * (matrices.mat3():rotate(c[1], 0, c[2]) * DOWN)):normalized()
 							limLines[k]:setA(a):setB(a + dir * rayLen)
 						end
 					end
@@ -507,11 +510,16 @@ function GNRope.getModelChain(root)
 	local chain = { root }
 	local name = root:getName()
 	local curr = root
+	local digit = name:match("(%d+)$")
 	local i = 2
+	if digit then
+		i = tonumber(digit) + 1
+		name = name:sub(1,-#digit-1)
+	end
 	while true do
 		local nextPart = curr[name .. i]
 		if not nextPart then break end
-		chain[i] = nextPart
+		chain[#chain + 1] = nextPart
 		curr = nextPart
 		i = i + 1
 	end
@@ -547,7 +555,7 @@ function GNRope.new(parts, cfg)
 	local ref = parent:newPart("GNRope_ref_" .. refCounter)
 	ref:setPivot(root:getPivot())
 
-	local lengths, boneAxes, restRots, restMats, restDirs, stiffness = {}, {}, {}, {}, {}, {}
+	local lengths, boneAxes, restRots, restMats, baseMats, restDirs, stiffness = {}, {}, {}, {}, {}, {}, {}
 	local customAxis = cfg.axis and cfg.axis:normalized() or nil
 	local cfgStiff = cfg.stiffness
 
@@ -571,10 +579,22 @@ function GNRope.new(parts, cfg)
 		end
 
 		boneAxes[i] = axis
+		baseMats[i] = rMat * shortestArcMat(DOWN, axis)
 		restDirs[i] = (rMat * axis):normalized()
 		lengths[i] = (i < n and (parts[i + 1]:getPivot() - p:getPivot()):length() or (cfg.tipLength or 8)) / 16
 		stiffness[i] = type(cfgStiff) == "table" and (cfgStiff[i] or cfgStiff[#cfgStiff] or 0.16)
 			or (type(cfgStiff) == "number" and cfgStiff or 0.2)
+	end
+
+	local cfgLimits = cfg.limits
+	local limits
+	if cfgLimits and (cfgLimits.minX ~= nil or cfgLimits.maxX ~= nil or cfgLimits.minZ ~= nil or cfgLimits.maxZ ~= nil) then
+		limits = {}
+		for i = 1, n do
+			limits[i] = cfgLimits
+		end
+	else
+		limits = cfgLimits or {}
 	end
 
 	local g = cfg.gravity
@@ -585,9 +605,10 @@ function GNRope.new(parts, cfg)
 		boneAxes = boneAxes,
 		restRots = restRots,
 		restMats = restMats,
+		baseMats = baseMats,
 		restDirs = restDirs,
 		stiffness = stiffness,
-		limits = cfg.limits or {},
+		limits = limits,
 		drag = math.clamp(cfg.drag or 0.34, 0, 1),
 		gravity = type(g) == "Vector3" and g:copy() or vec(0, -(type(g) == "number" and g or 14.0), 0),
 		teleportDist = cfg.teleportDist or 3.0,
