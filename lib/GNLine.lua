@@ -1,6 +1,6 @@
 --[[______   __
   / ____/ | / /  by: GNanimates / https://gnon.top / Discord: @gn68s
- / / __/  |/ / name: GNlineLib v2.2.1
+ / / __/  |/ / name: GNlineLib v2.3.1
 / /_/ / /|  /  desc: Allows you to draw lines in the world at ease.
 \____/_/ |_/ source: https://github.com/lua-gods/GNs-Avatar-4/blob/main/lib/line.lua ]]
 ---@diagnostic disable: param-type-mismatch
@@ -14,14 +14,14 @@ local MAX_MS = 1000 / 200 -- replace 200 with max fps cap process
 
 --[────────────────────────────────────────-< END OF CONFIG >-────────────────────────────────────────]--
 
-local lines = {} ---@type Line[]
-local queueUpdate = {} ---@type Line[]
+local lines = {} ---@type GN.WorldLine[]
+local queueUpdate = {} ---@type GN.WorldLine[]
 local queueCount = 0
 local nextModelId = 0
 
 local cpos = client:getCameraPos()
 
----@class Line # A straight path from point A to B
+---@class GN.WorldLine # A straight path from point A to B
 ---@field id integer
 ---@field visible boolean
 ---@field a Vector3? # First end of the line
@@ -41,8 +41,8 @@ Line.__index = Line
 Line.__type = "gn.line"
 Line._VERSION = "2.2.1"
 
----@param self Line
----@return Line
+---@param self GN.WorldLine
+---@return GN.WorldLine
 local function updateDir(self)
 	self.dir = self.b - self.a
 	self.length = self.dir:length()
@@ -51,8 +51,8 @@ local function updateDir(self)
 end
 
 ---Creates a new line.
----@param preset Line?
----@return Line
+---@param preset GN.WorldLine?
+---@return GN.WorldLine
 function Line.new(preset)
 	preset = preset or {}
 	local next_free = #lines + 1
@@ -76,14 +76,14 @@ function Line.new(preset)
 end
 
 ---Sets both points of the line.
----@overload fun(self : Line, from : Vector3, to :Vector3): Line
+---@overload fun(self : GN.WorldLine, from : Vector3, to :Vector3): GN.WorldLine
 ---@param x1 number|Vector3
 ---@param y1 number|Vector3
 ---@param z1 number
 ---@param x2 number
 ---@param y2 number
 ---@param z2 number
----@return Line
+---@return GN.WorldLine
 function Line:setAB(x1, y1, z1, x2, y2, z2)
 	if type(x1) == "Vector3" then
 		self.a:set(x1)
@@ -96,22 +96,22 @@ function Line:setAB(x1, y1, z1, x2, y2, z2)
 end
 
 ---Sets the first point of the line.
----@overload fun(self: Line ,pos : Vector3): Line
+---@overload fun(self: GN.WorldLine ,pos : Vector3): GN.WorldLine
 ---@param x number
 ---@param y number
 ---@param z number
----@return Line
+---@return GN.WorldLine
 function Line:setA(x, y, z)
 	self.a:set(x, y, z)
 	return updateDir(self)
 end
 
 ---Sets the second point of the line.
----@overload fun(self: Line ,pos : Vector3): Line
+---@overload fun(self: GN.WorldLine ,pos : Vector3): GN.WorldLine
 ---@param x number
 ---@param y number
 ---@param z number
----@return Line
+---@return GN.WorldLine
 function Line:setB(x, y, z)
 	self.b:set(x, y, z)
 	return updateDir(self)
@@ -120,7 +120,7 @@ end
 ---Sets the width of the line.
 ---Note: This is in minecraft blocks/meters.
 ---@param w number
----@return Line
+---@return GN.WorldLine
 function Line:setWidth(w)
 	self.width = w
 	self:update()
@@ -130,7 +130,7 @@ end
 ---Sets the render type of the line.
 ---by default this is "CUTOUT_EMISSIVE_SOLID".
 ---@param render_type ModelPart.renderType
----@return Line
+---@return GN.WorldLine
 function Line:setRenderType(render_type)
 	self.model:setRenderType(render_type)
 	return self
@@ -139,7 +139,7 @@ end
 
 ---set how transparent the line is.
 ---@param a number
----@return Line
+---@return GN.WorldLine
 function Line:setOpacity(a)
 	self.opacity = a
 	self.model:setColor(self.color:augmented(a))
@@ -148,12 +148,12 @@ end
 
 
 ---Sets the color of the line. accepts RGB, RGBA or HEX string
----@overload fun(self : Line, rgb : Vector3): Line
----@overload fun(self : Line, string : string): Line
+---@overload fun(self : GN.WorldLine, rgb : Vector3): GN.WorldLine
+---@overload fun(self : GN.WorldLine, string : string): GN.WorldLine
 ---@param r number
 ---@param g number
 ---@param b number
----@return Line
+---@return GN.WorldLine
 function Line:setColor(r, g, b)
 	local rt, yt, bt = type(r), type(g), type(b)
 	if rt == "number" and yt == "number" and bt == "number" then
@@ -177,7 +177,7 @@ end
 ---
 ---NOTE: dont put it too far from `0`, go in `0.01` steps
 ---@param z number
----@return Line
+---@return GN.WorldLine
 function Line:setDepth(z)
 	self.depth = 1 + z
 	return self
@@ -203,7 +203,7 @@ end
 
 ---Sets the visibility of the line.
 ---@param visible boolean
----@return Line
+---@return GN.WorldLine
 function Line:setVisible(visible)
 	self.visible = visible
 	self.model:setVisible(visible)
@@ -216,7 +216,7 @@ end
 ---Queues itself to be updated in the next frame.
 ---
 ---gets called automatically if you change a property of the line.
----@return Line
+---@return GN.WorldLine
 function Line:update()
 	if self.visible and not self._queue_update then
 		self._queue_update = true
@@ -229,7 +229,7 @@ end
 ---Immediately updates the line without queuing it.
 ---
 ---call this if you want to update the line immidiately.
----@return Line
+---@return GN.WorldLine
 function Line:immediateUpdate()
 	local a = self.a
 	local offset = a - cpos
