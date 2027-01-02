@@ -34,7 +34,7 @@ local lastBubbleModel
 
 
 MODEL:setVisible(false)
-modelOrigin:setPos(0, 32 + 8, 0)
+modelOrigin:setPos(0, 32 + 12, 0)
 modelOrigin:scale(MASTER_SCALE)
 
 

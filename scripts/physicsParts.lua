@@ -18,7 +18,19 @@ if COAT_GLOW then
 end
 
 --────────────────────────-< Coat Sleeve Rope Physics >-────────────────────────--
-GNRope.new(COAT.CoatLeft, {
+local awiBendLib = require("lib.awiBendLib")
+
+---@param rope GNRope.Chain
+local function apply(rope)
+	for index, value in ipairs(rope.parts) do
+		local pivot = value:getPivot()
+		awiBendLib.new(value,nil,function (pos)
+			return (pos.y-pivot.y) >= -2
+		end)
+	end
+end
+
+apply(GNRope.new(COAT.CoatLeft, {
 	tipLength = 8,
 	drag = 0.34,
 	gravity = 14.0,
@@ -27,19 +39,22 @@ GNRope.new(COAT.CoatLeft, {
 		{ minX = -75, maxX = 0, minZ = -65, maxZ = 0 },
 		{ minX = -65, maxX = 10, minZ = -45, maxZ = 20 },
 	},
-})
+}))
 
-GNRope.new(COAT.CoatBottom, {
+
+
+apply(GNRope.new(COAT.CoatTail, {
 	tipLength = 8,
-	drag = 0.34,
+	drag = 0.1,
 	gravity = 14.0,
 	stiffness = { 0.24, 0.14 },
 	limits = {
-		{ minX = -25, maxX = -10, minZ = -25, maxZ = 25 },
+		{minX = -25, maxX = 0, minZ = -25, maxZ = 25,},
+		{minX = -25, maxX = 0, minZ = -25, maxZ = 25}
 	},
-})
+}))
 
-GNRope.new(COAT.CoatRight, {
+apply(GNRope.new(COAT.CoatRight, {
 	tipLength = 8,
 	drag = 0.34,
 	gravity = 14.0,
@@ -48,11 +63,11 @@ GNRope.new(COAT.CoatRight, {
 		{ minX = -75, maxX = 0, minZ = 0, maxZ = 65 },
 		{ minX = -65, maxX = 10, minZ = -20, maxZ = 45 },
 	},
-})
+}))
 
 local tie = models.player.Base.Torso.Waist.Chest.BodyTop.Tie
 
-GNRope.new(GNRope.getModelChain(tie), {
+apply(GNRope.new(GNRope.getModelChain(tie), {
 	tipLength = 8,
 	drag = 0.34,
 	gravity = 14.0,
@@ -61,30 +76,24 @@ GNRope.new(GNRope.getModelChain(tie), {
 		{ minX = 0, maxX = 65 },
 		{ minX = 0, maxX = 10 },
 	},
-})
+}))
 
-local SWORD = models.player.Base.Torso.Waist.Chest.SwordBack
-
-GNRope.new(GNRope.getModelChain(SWORD), {
+GNRope.new(models.player.Base.Torso.Waist.Chest.SwordBack, {
 	tipLength = 8,
 	drag = 0.34,
 	gravity = 14.0,
 	stiffness = { 0.24, 0.14 },
+	windScale = 0.1,
 })
 
-local awiBendLib = require("lib.awiBendLib")
 
-local part = models.player.Base.Torso.Waist.Chest.RightArm.RightElbow.RightHand.Donert2
-
-
-local chain = GNRope.new(part, {
-	tipLength = 8,
-	drag = 0.34,
-	gravity = 14.0,
-	stiffness = { 0.24, 0.14 },
-})
-
-for index, value in ipairs(chain.parts) do
-	awiBendLib.new(value)
-end
-
+-- Terraria wind ost
+local timer = 0
+events.TICK:register(function ()
+	timer = timer + 1
+	if timer > 40 then
+		timer = 0
+		local light = world.getSkyLightLevel(player:getPos())
+		GNRope.wind = vec(light / 15,0,0)
+	end
+end)

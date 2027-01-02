@@ -17,8 +17,11 @@
 ---@field stiffness number|number[]? Rest-pose spring factor per joint in [0, 1] (default: 0.2)
 ---@field tipLength number? Length of the last bone segment in Blockbench units (default: 8)
 ---@field axis Vector3? Optional local bone axis override (auto-detected from child pivot or downward rest orientation)
----@field teleportDist number? Snap-to-rest threshold in blocks per tick (default: 3.0)
+---@field teleportDist number? Snap-to-rest threshold in blocks per tick (default: 6.0)
 ---@field limits (GNRope.JointLimit|table<integer, GNRope.JointLimit>)? Per-joint or shared X/Z rotation limits in degrees
+---@field windScale number? Overall airflow multiplier for both GNRope.wind push and flutter (default: 1.0, 0 for heavy/rigid objects)
+---@field flutter number? Aerodynamic flutter/shake strength from relative airspeed (default: 0.35, 0 to disable)
+---@field motionScale number? How much the node's own movement counts as airflow for flutter (default: 1.0, 0 to only flutter from GNRope.wind)
 ---@field enabled boolean? Whether simulation starts active (default: true)
 
 ---@class GNRope.Chain
@@ -34,6 +37,12 @@
 ---@field limits table<integer, GNRope.JointLimit>
 ---@field drag number
 ---@field gravity Vector3
+---@field windScale number
+---@field flutter number
+---@field motionScale number
+---@field flutterSeed number
+---@field flutterPhase number
+---@field flutterPhase2 number
 ---@field teleportDist number
 ---@field enabled boolean
 ---@field curr Vector3[]
@@ -49,12 +58,19 @@
 local Chain = {}
 Chain.__index = Chain
 
-local GNRope = {}
+local GNRope = {
+	---Global world-space wind velocity in blocks/second.
+	---@type Vector3
+	wind = vec(0, 0, 0),
+}
 
 local GNLine ---@type GN.WorldLine
-local DT2 = (1 / 20) ^ 2
+local DT = 1 / 20
+local DT2 = DT * DT
 local DOWN = vec(0, -1, 0)
 local UP = vec(0, 1, 0)
+local RIGHT = vec(1, 0, 0)
+local ZERO = vec(0, 0, 0)
 local refCounter = 0
 
 ---@type GNRope.Chain[]
@@ -341,16 +357,42 @@ function Chain:step()
 
 	local damp = 1 - self.drag
 	local gravStep = self.gravity * DT2
+	local rawWind = GNRope.wind or ZERO
+	local windStep = rawWind * (DT * self.drag * self.windScale)
+	local flutter = self.flutter * self.windScale
+	local velToAir = 20 * self.motionScale
 	local count = #self.parts
+	local maxAirSpeed = 0
 
-	-- 1. Verlet integration + gravity + rest-pose spring-back
+	-- 1. Verlet integration + gravity + wind + velocity-based flutter + rest-pose spring-back
 	for i = 1, count do
 		local idx = i + 1
 		local c = self.curr[idx]
+		local actualVel = c - self.renderPrev[idx]
 		local vel = (c - self.prev[idx]) * damp
 		self.renderPrev[idx] = c
 		self.prev[idx] = c
-		c = c + vel + gravStep
+		c = c + vel + gravStep + windStep
+
+		if flutter > 0 then
+			local relVel = rawWind - actualVel * velToAir
+			local airSpeedSq = relVel:lengthSquared()
+			if airSpeedSq > 1e-4 then
+				local airSpeed = math.sqrt(airSpeedSq)
+				if airSpeed > maxAirSpeed then maxAirSpeed = airSpeed end
+				local airDir = relVel / airSpeed
+				local perp1 = airDir:crossed(math.abs(airDir.y) < 0.9 and UP or RIGHT):normalized()
+				local perp2 = airDir:crossed(perp1)
+
+				local s1 = math.sin(self.flutterPhase + self.flutterSeed + i * 1.6)
+				local s2 = math.cos(self.flutterPhase2 + self.flutterSeed * 1.7 + i * 2.1)
+				local chaos = math.min(airSpeed * 0.04, 0.7)
+				local j1 = s1 * (1 - chaos) + (math.random() * 2 - 1) * chaos
+				local j2 = s2 * (1 - chaos) + (math.random() * 2 - 1) * chaos
+				local amp = flutter * airSpeed * DT * (1 + math.min(airSpeed * 0.05, 1.5))
+				c = c + (perp1 * j1 + perp2 * j2) * amp
+			end
+		end
 
 		local restWorldDir
 		if i == 1 then
@@ -366,6 +408,11 @@ function Chain:step()
 			self.lastVel[i] = vel
 			self.lastRestDirs[i] = restWorldDir
 		end
+	end
+
+	if flutter > 0 and maxAirSpeed > 0 then
+		self.flutterPhase = self.flutterPhase + math.min(0.18 + maxAirSpeed * 0.14, 2.55)
+		self.flutterPhase2 = self.flutterPhase2 + math.min(0.27 + maxAirSpeed * 0.19, 2.85)
 	end
 
 	-- 2. Distance & physics-space angular constraints
@@ -593,6 +640,16 @@ function GNRope.new(parts, cfg)
 		for i = 1, n do
 			limits[i] = cfgLimits
 		end
+	elseif cfgLimits and #cfgLimits > 0 then
+		limits = {}
+		local lastLimit = cfgLimits[#cfgLimits]
+		for i = 1, n do
+			if cfgLimits[i] ~= nil then
+				limits[i] = cfgLimits[i]
+			else
+				limits[i] = lastLimit
+			end
+		end
 	else
 		limits = cfgLimits or {}
 	end
@@ -611,7 +668,13 @@ function GNRope.new(parts, cfg)
 		limits = limits,
 		drag = math.clamp(cfg.drag or 0.34, 0, 1),
 		gravity = type(g) == "Vector3" and g:copy() or vec(0, -(type(g) == "number" and g or 14.0), 0),
-		teleportDist = cfg.teleportDist or 3.0,
+		windScale = cfg.windScale or 1.0,
+		flutter = cfg.flutter or 0.35,
+		motionScale = cfg.motionScale or 0.1,
+		flutterSeed = refCounter * 1.6180339887,
+		flutterPhase = 0,
+		flutterPhase2 = 0,
+		teleportDist = cfg.teleportDist or 6.0,
 		enabled = cfg.enabled ~= false,
 		curr = {},
 		prev = {},

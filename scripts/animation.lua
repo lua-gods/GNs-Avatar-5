@@ -13,6 +13,8 @@ local SNEAK = p.sneak
 local SIT = p.sit
 local GLIDE = p.glide
 
+local CLIMBING = p.climbLadder
+local CLIMBING_TOP = p.climbLadderTop
 local ATTACK_RIGHT = p.attackRight
 local SWIM_STAND = p.swimStand
 local SWIM_MOVE = p.swimMove
@@ -23,12 +25,14 @@ local SLIDE = p.slide
 local JUMP1 = p.jump1
 local JUMP2 = p.jump2
 
+CLIMBING:speed(0)
+CLIMBING_TOP:speed(0)
+
 IDLE:setSpeed(0.3)
 WALK:setBlendDuration(0.1, 0.3)
 JUMP1:speed(0):setBlendDuration(0.15)
 JUMP2:speed(0):setBlendDuration(0.15)
 SLIDE:setSpeed(0):setBlendDuration(0.5)
-WIND:play()
 
 local JUMP = GNanim.newGroup("ROUND_ROBIN", JUMP1, JUMP2)
 
@@ -58,17 +62,25 @@ local lvel = vec(0, 0, 0)
 local accel = 0
 local onGround = false
 local pose ---@type Entity.pose
+local blockIn ---@type BlockState
+local blockTop ---@type BlockState
 
 events.TICK:register(function()
+	local pos = player:getPos()
 	local byaw = player:getBodyYaw()
 	pose = player:getPose()
 	llvel = lvel
 	local newVel = vectors.rotateAroundAxis(byaw, player:getVelocity(), UP)
 	
+	-- patches velocity to move smoothly for non host, stupid
 	if host:isHost() then lvel = newVel
 	else lvel = math.lerp(lvel, newVel, 0.4)
 	end
 	local wind = (newVel:length() ^ 0.8) * 1
+	
+	blockIn = world.getBlockState(pos)
+	blockTop = world.getBlockState(pos + UP)
+	
 	WIND
 	:setBlend(wind)
 	:setSpeed(wind)
@@ -99,6 +111,7 @@ end)
 
 events.RENDER:register(function(delta, ctx, matrix)
 	local sneak = player:isCrouching()
+	local pos = player:getPos(delta)
 	parts.BASE:setPos(0, (sneak and 2.14 or 0), 0)
 	--parts.HEAD:setPos(0,(sneak and 4 or 0),0)
 
@@ -137,21 +150,31 @@ events.RENDER:register(function(delta, ctx, matrix)
 					SLIDE:setTime(((math.deg(math.atan2(-vel.x, vel.z))) / 360) % 1)
 				end
 			else
-				if Sync.isFlying or Sync.falling then
-					set()
-				else
-					if player:isInWater() then
-						if pose == "SWIMMING" then
-							set(SWIMMING)
-						else
-							set(SWIM_STAND)
-							set(SWIM_MOVE,3)
-						end
-						SWIM_MOVE:setTime(vel.z * 5 + 0.5)
+				if blockIn.id == "minecraft:ladder" then
+					if blockIn.id == blockTop.id then
+						set(CLIMBING)
+						CLIMBING:setTime((pos.y*0.5)%0.75)
 					else
-						local v = math.clamp(0.5 + -vel.y * 0.5, -1, 1)
-						JUMP:setTime(math.sin(v * math.pi / 2))
-						set(JUMP)
+						set(CLIMBING_TOP)
+						CLIMBING_TOP:setTime((pos.y%1)*0.75)
+					end
+				else
+					if Sync.isFlying or Sync.falling then
+						set()
+					else
+						if player:isInWater() then
+							if pose == "SWIMMING" then
+								set(SWIMMING)
+							else
+								set(SWIM_STAND)
+								set(SWIM_MOVE,3)
+							end
+							SWIM_MOVE:setTime(vel.z * 5 + 0.5)
+						else
+							local v = math.clamp(0.5 + -vel.y * 0.5, -1, 1)
+							JUMP:setTime(math.sin(v * math.pi / 2))
+							set(JUMP)
+						end
 					end
 				end
 			end
